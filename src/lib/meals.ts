@@ -124,6 +124,31 @@ export function mealMap(meals: MealPlan[]): Map<string, MealPlan> {
   return new Map(meals.map((m) => [mealKey(m.plan_date, m.slot), m]))
 }
 
+export interface CopyCell {
+  date: string
+  slot: MealSlot
+  menu: string
+  kid: string
+}
+
+/**
+ * 지난 주 식단을 이번 주로 복사할 칸. 메뉴(어른·아이)만 옮기고 재료 연결은 옮기지 않는다.
+ * 같은 요일·같은 끼니로 옮기고, 이미 적힌 칸은 건드리지 않는다(skipped 로 센다)
+ */
+export function planWeekCopy(map: Map<string, MealPlan>, from: MealDay[], to: MealDay[], slots: MealSlot[]) {
+  const cells: CopyCell[] = []
+  let skipped = 0
+  for (let i = 0; i < 7; i++)
+    for (const slot of slots) {
+      const src = mealText(map.get(mealKey(from[i].date, slot)))
+      if (!src.adult && !src.kid) continue
+      const dst = mealText(map.get(mealKey(to[i].date, slot)))
+      if (dst.adult || dst.kid) skipped++
+      else cells.push({ date: to[i].date, slot, menu: src.adult, kid: src.kid })
+    }
+  return { cells, skipped }
+}
+
 /** 한 칸의 어른·아이 메뉴 (둘 다 없으면 빈 문자열) */
 export function mealText(m: MealPlan | undefined): { adult: string; kid: string } {
   return { adult: m?.menu?.trim() ?? '', kid: m?.kid_menu?.trim() ?? '' }

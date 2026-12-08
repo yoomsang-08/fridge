@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, Minus, Plus, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, Copy, ChevronRight, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/cx'
+import { showToast } from '../lib/toast'
 import { expiryLabel, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
 import {
   fmtQty,
@@ -10,6 +11,7 @@ import {
   mealMap,
   mealText,
   mealWeek,
+  planWeekCopy,
   plannedTotal,
   plannedUses,
   MEAL_AHEAD_WEEKS,
@@ -82,6 +84,7 @@ export function MealPlanView({ meals, items, reactions, onReact, shopping, onSho
       <h2 className="text-2xl font-extrabold tracking-tight">식단표</h2>
       <p className="mt-1 text-sm text-muted">뭘 먹을지 적어 두세요. 지난 주 식단도 다시 보고 고칠 수 있어요.</p>
       <WeekPager wk={wk} onChange={setWk} />
+      <CopyLastWeek wk={wk} map={map} slots={slots} onSave={onSave} />
 
       {/* 폰·태블릿 세로: 한 주씩 */}
       <div className="lg:hidden">
@@ -346,6 +349,79 @@ function WeekPager({ wk, onChange }: { wk: number; onChange: (n: number) => void
   )
 }
 
+/** 지난 주 메뉴를 보고 있는 주의 빈 칸에 복사. 메뉴만 옮기고 냉장고 재료 연결은 옮기지 않는다 */
+function CopyLastWeek({
+  wk,
+  map,
+  slots,
+  onSave,
+}: {
+  wk: number
+  map: Map<string, Meal>
+  slots: MealSlot[]
+  onSave: Props['onSave']
+}) {
+  const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const from = wk - 1
+  const plan = useMemo(() => planWeekCopy(map, mealWeek(from), mealWeek(wk), slots), [map, from, wk, slots])
+  const hasSource = plan.cells.length + plan.skipped > 0
+  if (from < -MEAL_BACK_WEEKS || !hasSource) return null
+  const eggs = plan.cells.filter((c) => hasEgg(c.menu) || hasEgg(c.kid)).length
+  const go = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      for (const c of plan.cells) await onSave(c.date, c.slot, c.menu, [], c.kid)
+      setAsk(false)
+      showToast(`${plan.cells.length}칸을 채웠어요${eggs > 0 ? ` · 달걀 메뉴 ${eggs}칸도 함께 왔어요 🍳` : ''}`)
+    } catch {
+      setError('복사하다 멈췄어요. 이미 채운 칸은 그대로예요. 다시 눌러 주세요.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button variant="secondary" size="md" className="mt-2 w-full" onClick={() => setAsk(true)}>
+        <Copy size={16} aria-hidden />
+        {weekName(from)} 식단 복사하기
+      </Button>
+      {ask && (
+        <Sheet
+          title={`${weekName(from)} 식단 복사`}
+          onClose={() => !busy && setAsk(false)}
+          footer={
+            <>
+              {error && (
+                <p role="alert" className="basis-full rounded-xl bg-expired-soft px-3 py-2 text-sm break-keep text-expired">
+                  {error}
+                </p>
+              )}
+              <Button variant="ghost" disabled={busy} onClick={() => setAsk(false)}>
+                취소
+              </Button>
+              <Button className="flex-1" disabled={busy || plan.cells.length === 0} onClick={go}>
+                {busy ? '복사하는 중' : `${plan.cells.length}칸 복사하기`}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-[15px] break-keep text-ink">
+            {weekName(from)} 메뉴를 {weekName(wk)} 같은 요일·끼니에 복사해요.
+          </p>
+          <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-sm break-keep text-muted">
+            <li>비어 있는 칸 {plan.cells.length}칸에만 채워요.</li>
+            {plan.skipped > 0 && <li>이미 적은 {plan.skipped}칸은 그대로 둬요.</li>}
+            <li>메뉴만 복사하고, 냉장고 재료 연결(사용예정)은 가져오지 않아요.</li>
+          </ul>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
@@ -490,6 +566,7 @@ function MealSheet({
     () => plannedUses(meals.filter((x) => !(x.plan_date === date && x.slot === slot))),
     [meals, date, slot],
   )
+  const plannedIds = useMemo(() => new Set(others.keys()), [others])
   const setAmount = (id: string, n: number | null) =>
     setAmounts((a) => {
       const { [id]: _gone, ...rest } = a
@@ -715,6 +792,7 @@ function MealSheet({
           items={items}
           reactions={reactions}
           onReact={onReact}
+          planned={plannedIds}
           shopping={shopping}
           onShop={onShop}
           onUnshop={onUnshop}

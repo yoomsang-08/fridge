@@ -190,6 +190,8 @@ export interface UsedItem {
   days: number
   /** 이 요리에서 이 식품이 맡은 재료 이름 */
   key: string
+  /** 식단표의 다른 끼니에 이미 쓰기로 한 식품 */
+  planned?: boolean
 }
 
 export interface Suggestion {
@@ -200,6 +202,9 @@ export interface Suggestion {
   missing: string[]
   score: number
 }
+
+/** 식단표에 이미 쓰기로 한 재료는 급한 정도를 이만큼만 친다(그래도 아주 빼지는 않는다) */
+export const PLANNED_WEIGHT = 0.35
 
 /** 오늘 기준 며칠 안에 쓸 식품을 '임박'으로 보나 */
 export const SOON_DAYS = 7
@@ -224,12 +229,13 @@ const urgency = (d: number) => (d <= 1 ? 4 : d <= 3 ? 3 : d <= 5 ? 2 : 1.5)
 /**
  * 임박 재료를 쓰는 요리를 점수순으로. focusId 를 주면 그 식품을 쓰는 요리만.
  * - 꼭 필요한 재료가 하나만 모자라도 보여 주고(‘~만 더 있으면’), 둘 이상 모자라면 뺀다
+ * - 식단표에 이미 쓰기로 한 재료(planned)는 점수를 낮춰, 아직 계획 없는 임박 재료를 쓰는 요리가 먼저 보인다
  * - 싫어요(down)로 표시한 요리는 아예 뺀다. 좋아요(up)는 점수를 조금 올려 같은 조건이면 먼저 보이게 한다(UP_BONUS)
  * - 점수: 임박 재료를 쓸수록(급할수록 더) 오르고, 모자란 재료·안 쓰는 선택 재료가 있으면 조금씩 내려간다
  */
 export function suggestRecipes(
   items: Item[],
-  opts: { focusId?: string | null; base?: Date; reactions?: ReadonlyMap<string, 'up' | 'down'> } = {},
+  opts: { focusId?: string | null; base?: Date; reactions?: ReadonlyMap<string, 'up' | 'down'>; planned?: ReadonlySet<string> } = {},
 ): Suggestion[] {
   const soon = soonItems(items, opts.base)
   if (soon.length === 0) return []
@@ -257,7 +263,7 @@ export function suggestRecipes(
         const s = soonByKey.get(key)
         if (s && !usedKeys.has(key)) {
           usedKeys.add(key)
-          used.push({ item: s.item, days: s.days, key })
+          used.push({ item: s.item, days: s.days, key, ...(opts.planned?.has(s.item.id) ? { planned: true } : {}) })
           return true
         }
       }
@@ -279,7 +285,7 @@ export function suggestRecipes(
     if (used.length === 0) continue
     if (opts.focusId && !used.some((u) => u.item.id === opts.focusId)) continue
     used.sort((a, b) => a.days - b.days)
-    let score = used.reduce((n, u) => n + urgency(u.days), 0)
+    let score = used.reduce((n, u) => n + urgency(u.days) * (u.planned ? PLANNED_WEIGHT : 1), 0)
     score += needSoon > 0 ? 1 : 0 // 주재료가 임박 재료인 요리
     score += extraHave * 0.4
     score -= missing.length * 4.5
