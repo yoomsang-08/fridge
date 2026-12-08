@@ -23,6 +23,7 @@ export function RecipePicks({
   onUndo,
   reactions,
   onReact,
+  planned,
 }: {
   items: Item[]
   /** 장보기 리스트. 이미 담긴 부족 재료는 '담았어요'로 */
@@ -41,6 +42,8 @@ export function RecipePicks({
   reactions: RecipeReaction[]
   /** 표시하기. null 이면 지운다(되돌리기) */
   onReact: (name: string, reaction: 'up' | 'down' | null) => Promise<void> | void
+  /** 식단표의 다른 끼니에 이미 쓰기로 한 식품 id. 추천 점수를 낮추고 '식단에 사용 예정'으로 표시 */
+  planned?: ReadonlySet<string>
 }) {
   const [focus, setFocus] = useState<string | null>(null)
   const [more, setMore] = useState(false)
@@ -109,7 +112,7 @@ export function RecipePicks({
     for (const n of gone) if (m.get(n) === 'down') m.delete(n)
     return m
   }, [merged, gone])
-  const all = useMemo(() => suggestRecipes(items, { focusId: focus, reactions: forList }), [items, focus, forList])
+  const all = useMemo(() => suggestRecipes(items, { focusId: focus, reactions: forList, planned }), [items, focus, forList, planned])
   if (soon.length === 0) return null
   const shown = all.slice(0, more ? 15 : 5)
 
@@ -221,6 +224,11 @@ export function RecipePicks({
                       {s.used.map((u) => u.item.name).join(' · ')} 써요
                       {s.missing.length > 0 ? ` · ${s.missing[0]}만 더 있으면 돼요` : ' · 지금 있는 재료로 돼요'}
                     </span>
+                    {s.used.some((u) => u.planned) && (
+                      <span className="mt-0.5 block text-xs break-keep text-accent">
+                        식단에 사용 예정 · {s.used.filter((u) => u.planned).map((u) => u.item.name).join(' · ')}
+                      </span>
+                    )}
                   </span>
                   {added ? (
                     <span className="shrink-0 text-xs font-bold text-accent">적었어요 · 빼기</span>
