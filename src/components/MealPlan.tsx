@@ -1,4 +1,4 @@
-import { ChevronLeft, Copy, ChevronRight, Minus, Plus, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/cx'
 import { showToast } from '../lib/toast'
@@ -375,7 +375,9 @@ function CopyLastWeek({
     try {
       for (const c of plan.cells) await onSave(c.date, c.slot, c.menu, [], c.kid)
       setAsk(false)
-      showToast(`${plan.cells.length}칸을 채웠어요${eggs > 0 ? ` · 달걀 메뉴 ${eggs}칸도 함께 왔어요 🍳` : ''}`)
+      // 시트가 닫힌 뒤에 띄워야 토스트가 위(시트용 자리)가 아닌 아래에 뜬다
+      const msg = `${plan.cells.length}칸을 채웠어요${eggs > 0 ? ` · 달걀 메뉴 ${eggs}칸도 함께 왔어요 🍳` : ''}`
+      window.setTimeout(() => showToast(msg), 60)
     } catch {
       setError('복사하다 멈췄어요. 이미 채운 칸은 그대로예요. 다시 눌러 주세요.')
     } finally {
