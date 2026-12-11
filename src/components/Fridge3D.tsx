@@ -681,6 +681,7 @@ function Door({
   notes = [],
   photos = [],
   drop = 0,
+  bannerH = 0,
   dayMagnet,
   bounce = 0,
   onOpenNotes,
@@ -693,6 +694,8 @@ function Door({
   photos?: FridgePhoto[]
   /** 기념일 현수막이 걸리면 메모·사진을 그만큼 아래로 (m) */
   drop?: number
+  /** 기념일 현수막 높이 (m). 문 위 '지남' 표시가 현수막 밑으로 내려온다 */
+  bannerH?: number
   /** 명절·국경일 자석 */
   dayMagnet?: MagnetKind
   /** 바뀔 때마다 메모·사진이 한 번 통통 튄다 (냉장고 한 바퀴 이스터에그) */
@@ -793,7 +796,7 @@ function Door({
           <meshStandardMaterial color="#f8fafc" />
         </mesh>
         {!open && hiddenWarnings && (
-          <sprite position={[0, dh / 2 - 0.12, PANEL + 0.03]} scale={[0.16, 0.08, 1]}>
+          <sprite position={[0, bannerH ? Math.min(dh / 2 - 0.12, H - 0.012 - bannerH - 0.05 - cy) : dh / 2 - 0.12, PANEL + 0.03]} scale={[0.16, 0.08, 1]}>
             <spriteMaterial
               map={pillTexture(
                 `${hiddenWarnings.level === 'expired' ? '지남' : '3일'} ${hiddenWarnings.count}`,
@@ -1281,6 +1284,7 @@ export default function Fridge3D(props: Props) {
           notes={d === shape.doors[0] ? notes : undefined}
           photos={d === (shape.doors[1] ?? shape.doors[0]) ? photos : undefined}
           drop={banner ? 0.035 : 0}
+          bannerH={banner ? ((shape.width / 1000) * 0.86 * 260) / 1040 : 0}
           dayMagnet={celebration?.magnet}
           bounce={spins}
           onOpenNotes={onOpenNotes}
