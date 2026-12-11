@@ -274,6 +274,8 @@ export function FridgeView({
             <div
               className={cx(
                 noDoors ? 'h-[72dvh]' : 'h-[60dvh]',
+                // 생일·기념일 가랜드가 오른쪽 위 버튼(각도·문 열기)에 가리지 않게 윗줄을 비워 둔다
+                celebration && celebration.banner !== false && !anyOpen && 'bg-bg pt-12',
                 'min-h-80 w-full touch-none lg:h-[calc(100dvh-11rem)] lg:max-h-[56rem]',
               )}
             >
