@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Edges, OrbitControls, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { categoryOf } from '../lib/categories'
 import { expiryLevel } from '../lib/expiry'
@@ -607,6 +608,71 @@ function Basket({ w, h, d, color, selected }: { w: number; h: number; d: number;
   )
 }
 
+// ---------- 재질감: 스튜디오 반사 ----------
+
+/**
+ * 폰(손가락 화면 + 짧은 변 600px 미만)은 반사맵을 끄고 바닥 그림자 해상도를 절반으로.
+ * 측정(폰 390 에뮬레이션, 문 연 채 돌리기): 반사맵이 프레임 시간을 약 +23%(24→29.5ms) 올리고,
+ * 그림자 두 겹·가장자리 하이라이트는 차이 없음(±1ms). 정지 화면은 frameloop="demand" 라 비용이 없다.
+ */
+const LITE =
+  typeof matchMedia !== 'undefined' &&
+  matchMedia('(pointer: coarse)').matches &&
+  Math.min(screen.width, screen.height) < 600
+
+const envCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>()
+
+/**
+ * 약한 스튜디오 반사맵. 바깥 껍데기(문·몸체·손잡이)에만 envMap 으로 붙이고
+ * scene.environment 는 건드리지 않아 안쪽·식품 색은 그대로 둔다. 네트워크 없이 한 번만 굽는다.
+ */
+function useStudioEnv(): THREE.Texture | null {
+  const gl = useThree((s) => s.gl)
+  return useMemo(() => {
+    if (LITE) return null
+    let t = envCache.get(gl)
+    if (!t) {
+      const pmrem = new THREE.PMREMGenerator(gl)
+      const room = new RoomEnvironment()
+      t = pmrem.fromScene(room, 0.04, 0.1, 100, { size: 128 }).texture
+      room.dispose()
+      pmrem.dispose()
+      envCache.set(gl, t)
+    }
+    return t
+  }, [gl])
+}
+
+/** 바깥 재질의 반사 세기. 색이 바뀌어 보이지 않을 만큼만 */
+const ENV = { satin: 0.12, metal: 0.07, body: 0.2, groove: 0.3 }
+
+/** 문 가장자리 하이라이트 두께(m). 윗변·여는 쪽 옆변은 밝게, 아랫변은 살짝 어둡게 */
+const EDGE = 0.0035
+
+function DoorEdges({ dw, dh, sign, metal }: { dw: number; dh: number; sign: number; metal: boolean }) {
+  // 빛이 위 앞쪽에서 오니 윗변이 가장 밝고, 여는 쪽 옆변은 그 절반
+  const hi = metal ? 0.32 : 0.75
+  const z = PANEL + 0.0009
+  const w = dw - 0.006
+  const h = dh - 0.006
+  return (
+    <group>
+      <mesh position={[0, h / 2 - EDGE / 2, z]}>
+        <planeGeometry args={[w, EDGE]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={hi} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[sign * (w / 2 - EDGE / 2), 0, z]}>
+        <planeGeometry args={[EDGE, h - EDGE * 2]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={hi * 0.5} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -h / 2 + EDGE / 2, z]}>
+        <planeGeometry args={[w, EDGE]} />
+        <meshBasicMaterial color="#000000" transparent opacity={metal ? 0.18 : 0.07} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 // ---------- 문 ----------
 
 const GROOVE = '#1c1d20'
@@ -615,6 +681,7 @@ const SATIN = '#e9ecea'
 
 /** 손잡이: 비스포크는 위아래 문 사이 가로 홈, 쿠쿠는 경첩 반대쪽 옆면의 세로 홈 */
 function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorSpec; dw: number; dh: number; sign: number }) {
+  const env = useStudioEnv()
   if (shape.handle === 'groove-h') {
     // 다른 문과 맞닿는 가로 모서리 쪽에 홈
     const atBottom = door.rect.y + door.rect.h < 0.999
@@ -623,12 +690,12 @@ function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorS
       <>
         <mesh position={[0, y, PANEL + 0.002]}>
           <boxGeometry args={[dw - 0.004, 0.024, 0.004]} />
-          <meshStandardMaterial color={GROOVE} roughness={0.7} />
+          <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
         </mesh>
         {/* 문 안쪽 가장자리의 얇은 세로 손잡이 (2D와 같은 자리) */}
         <mesh position={[sign * (dw / 2 - 0.006), atBottom ? -dh * 0.18 : dh * 0.18, PANEL + 0.002]}>
           <boxGeometry args={[0.006, Math.min(dh * 0.3, 0.3), 0.004]} />
-          <meshStandardMaterial color={GROOVE} roughness={0.7} />
+          <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
         </mesh>
       </>
     )
@@ -636,7 +703,7 @@ function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorS
   return (
     <mesh position={[sign * (dw / 2 - 0.006), dh * 0.1, PANEL + 0.002]}>
       <boxGeometry args={[0.012, Math.min(dh * 0.3, 0.35), 0.004]} />
-      <meshStandardMaterial color={GROOVE} roughness={0.7} />
+      <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
     </mesh>
   )
 }
@@ -711,6 +778,7 @@ function Door({
   onOpen: (i: Item) => void
 }) {
   const ref = useRef<THREE.Group>(null)
+  const env = useStudioEnv()
   const W = shape.width / 1000
   const H = shape.height / 1000
   const D = shape.depth / 1000
@@ -764,13 +832,13 @@ function Door({
           }}
         >
           <boxGeometry args={[dw, dh, PANEL]} />
-          <meshStandardMaterial color={shape.door.frame} metalness={0.3} roughness={0.5} />
+          <meshStandardMaterial color={shape.door.frame} metalness={0.3} roughness={0.5} envMap={env} envMapIntensity={ENV.body} />
         </mesh>
         {/* 문 앞판: 테두리를 살짝 남기고 덮는다 */}
         <mesh position={[0, 0, PANEL + 0.0006]}>
           <planeGeometry args={[dw - 0.006, dh - 0.006]} />
           {shape.door.metal ? (
-            <meshStandardMaterial color={shape.door.color} metalness={0.55} roughness={0.38} />
+            <meshStandardMaterial color={shape.door.color} metalness={0.55} roughness={0.38} envMap={env} envMapIntensity={ENV.metal} />
           ) : (
             // 조명에 회색으로 죽지 않게 자체 밝기를 조금 더한 새틴
             <meshStandardMaterial
@@ -780,9 +848,12 @@ function Door({
               emissiveIntensity={0.55}
               metalness={0.05}
               roughness={0.45}
+              envMap={env}
+              envMapIntensity={ENV.satin}
             />
           )}
         </mesh>
+        {!shape.wood && <DoorEdges dw={dw} dh={dh} sign={sign} metal={shape.door.metal} />}
         <Handle shape={shape} door={door} dw={dw} dh={dh} sign={sign} />
         {shape.display && <DoorDisplay shape={shape} door={door} dw={dw} dh={dh} />}
         {/* 문 가장자리 패킹: 닫았을 때 문 사이로 안이 비치지 않게 */}
@@ -926,10 +997,11 @@ function Cabinet({ shape }: { shape: FridgeShape }) {
   const D = shape.depth / 1000
   const bodyD = D - PANEL
   const zc = -PANEL / 2
+  const env = useStudioEnv()
   const mat = shape.wood ? (
     <meshStandardMaterial color={shape.body} roughness={0.75} />
   ) : (
-    <meshStandardMaterial color={shape.body} metalness={0.3} roughness={0.5} />
+    <meshStandardMaterial color={shape.body} metalness={0.3} roughness={0.5} envMap={env} envMapIntensity={ENV.body} />
   )
   // 팬트리 안쪽은 그늘져도 밝게 보이도록 같은 색으로 살짝 빛나게 해서 식품이 앞으로 떠 보이게
   const inner = shape.wood ? (
@@ -1291,8 +1363,26 @@ export default function Fridge3D(props: Props) {
           onOpenNotes={onOpenNotes}
         />
       ))}
-      {/* 바닥: 배경과 같은 색, 냉장고 밑에만 옅은 그림자 */}
-      <ContactShadows position={[0, 0, 0]} scale={4} blur={2.4} far={1.2} opacity={0.28} frames={1} />
+      {/* 바닥 접지 그림자 두 겹: 넓고 옅은 번짐 + 바로 밑의 짙고 좁은 띠(떠 보이지 않게).
+          frames={1} 이라 처음 한 번만 굽는다. 폰은 해상도만 절반 */}
+      <ContactShadows
+        position={[0, -0.001, 0]}
+        scale={Math.max(shape.width, shape.depth) / 1000 + 1.6}
+        resolution={LITE ? 256 : 512}
+        blur={2.6}
+        far={1.0}
+        opacity={0.3}
+        frames={1}
+      />
+      <ContactShadows
+        position={[0, -0.0005, 0]}
+        scale={Math.max(shape.width, shape.depth) / 1000 + 0.4}
+        resolution={LITE ? 256 : 512}
+        blur={0.8}
+        far={0.12}
+        opacity={0.45}
+        frames={1}
+      />
     </Canvas>
   )
 }
