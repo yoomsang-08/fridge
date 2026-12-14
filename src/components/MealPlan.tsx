@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Copy, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/cx'
+import { eggToast } from '../lib/eggToast'
 import { showToast } from '../lib/toast'
 import { expiryLabel, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
 import {
@@ -226,7 +227,20 @@ export function MealPlanView({ meals, items, reactions, onReact, shopping, onSho
           idsOf={(d, s) => map.get(mealKey(d, s))?.item_ids ?? []}
           onClose={() => setEditing(null)}
           onSave={async (slot, menu, ids, kid, amounts) => {
+            // 이스터에그: 이번 주 모든 끼니가 이 저장으로 처음 다 채워질 때
+            const cells = one.flatMap((d) => slots.map((s) => [d.date, s] as const))
+            const here = cells.some(([d, s]) => d === editing.date && s === slot)
+            const wasEmpty = (() => {
+              const t = menuOf(editing.date, slot)
+              return !t.adult && !t.kid
+            })()
+            const allFilled = cells.every(([d, s]) => {
+              if (d === editing.date && s === slot) return !!(menu.trim() || kid.trim())
+              const t = menuOf(d, s)
+              return !!(t.adult || t.kid)
+            })
             await onSave(editing.date, slot, menu, ids, kid, amounts)
+            if (here && wasEmpty && allFilled) eggToast('이번 주 밥상 완성! 지선 님 수고했어요')
             setEditing(null)
           }}
         />
@@ -334,13 +348,15 @@ function WeekPager({ wk, onChange }: { wk: number; onChange: (n: number) => void
         <ChevronLeft size={18} />
         이전 주
       </button>
-      <button
-        className={cx(btn, 'flex-1', wk === 0 ? 'text-accent' : 'text-ink')}
-        disabled={wk === 0}
-        onClick={() => onChange(0)}
-      >
-        {wk === 0 ? '이번 주' : `${weekName(wk)} · 이번 주로`}
-      </button>
+      {wk === 0 ? (
+        <span aria-current="date" className="flex min-h-11 flex-1 items-center justify-center text-[15px] font-extrabold text-accent">
+          이번 주
+        </span>
+      ) : (
+        <button className={cx(btn, 'flex-1 text-ink')} onClick={() => onChange(0)}>
+          {`${weekName(wk)} · 이번 주로`}
+        </button>
+      )}
       <button className={btn} disabled={wk >= MEAL_AHEAD_WEEKS} onClick={() => onChange(wk + 1)} aria-label="다음 주">
         다음 주
         <ChevronRight size={18} />
