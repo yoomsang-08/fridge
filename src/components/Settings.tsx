@@ -13,7 +13,8 @@ import { MemberDevices } from './MemberDevices'
 import { RecentlyDone } from './RecentlyDone'
 import { PushSettings } from './PushSettings'
 import { cx } from '../lib/cx'
-import { Button, Card, IconButton } from './ui'
+import { Button, Card, IconButton, Switch } from './ui'
+import { getLargeText, setLargeText } from '../lib/textSize'
 
 interface Props {
   repo: Repo
@@ -53,6 +54,7 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
 
   return (
     <div className="mx-auto flex max-w-reading flex-col gap-4">
+      <h2 className="text-2xl font-extrabold tracking-tight">설정</h2>
       {error && <p className="rounded-2xl bg-expired-soft p-3 text-sm text-expired">{error}</p>}
 
       <Card className="p-5">
@@ -91,9 +93,11 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
         )}
       </Card>
 
-      <RecentlyDone history={history} onRestore={(id) => run(() => repo.restoreItem(id))} />
+      <LargeTextCard />
 
       {!isLocal && <PushSettings householdId={household.id} />}
+
+      <MealSlotSettings repo={repo} onChanged={onChanged} onError={setError} />
 
       {!isLocal && (
         <Card className="p-5">
@@ -239,9 +243,7 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
         </div>
       </Card>
 
-      {!isLocal && <BackupSettings householdId={household.id} />}
-
-      <MealSlotSettings repo={repo} onChanged={onChanged} onError={setError} />
+      <CategoryDaysSettings repo={repo} onError={setError} />
 
       <Card className="p-5">
         <h2 className="text-[15px] font-extrabold">요리 추천 좋아요·싫어요</h2>
@@ -254,7 +256,9 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
         />
       </Card>
 
-      <CategoryDaysSettings repo={repo} onError={setError} />
+      {!isLocal && <BackupSettings householdId={household.id} />}
+
+      <RecentlyDone history={history} onRestore={(id) => run(() => repo.restoreItem(id))} />
 
       {isLocal ? (
         <p className="px-1 text-sm text-muted">
@@ -275,6 +279,29 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
       <Credits />
       {dialog}
     </div>
+  )
+}
+
+/** 작은 글자를 키우는 스위치. 이 기기에만 적용돼요 */
+function LargeTextCard() {
+  const [on, setOn] = useState(getLargeText)
+  return (
+    <Card className="p-5">
+      <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-[15px] font-extrabold">글자 크게 보기</span>
+          <span className="mt-0.5 block text-sm text-muted">작은 글자를 한 단계 키워요. 이 기기에만 적용돼요.</span>
+        </span>
+        <Switch
+          checked={on}
+          aria-label="글자 크게 보기"
+          onChange={(v) => {
+            setOn(v)
+            setLargeText(v)
+          }}
+        />
+      </label>
+    </Card>
   )
 }
 

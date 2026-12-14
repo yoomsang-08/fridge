@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { categoryOf } from '../lib/categories'
 import { emojiOfItem } from '../lib/foodLook'
 import { expiryLabel, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
@@ -20,8 +21,40 @@ export function ItemRow({
 }) {
   const lv = expiryLevel(i.expiry_date)
   const cat = categoryOf(i.category)
+  // 보조 동작: 손가락으로 왼쪽으로 밀면 오른쪽 버튼과 같은 일(−1 / 다 먹음). 버튼은 그대로 있다
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const [dx, setDx] = useState(0)
+  const THRESHOLD = 90
   return (
-    <li className="flex flex-wrap items-center gap-x-3 px-3 py-2.5 sm:px-4">
+    <li
+      className={cx(
+        'flex touch-pan-y flex-wrap items-center gap-x-3 px-3 py-2.5 transition-colors sm:px-4',
+        dx <= -THRESHOLD && 'bg-accent-soft',
+      )}
+      style={dx ? { transform: `translateX(${dx}px)` } : undefined}
+      onTouchStart={(e) => {
+        const t = e.touches[0]
+        start.current = { x: t.clientX, y: t.clientY }
+      }}
+      onTouchMove={(e) => {
+        if (!start.current) return
+        const t = e.touches[0]
+        const mx = t.clientX - start.current.x
+        const my = t.clientY - start.current.y
+        if (Math.abs(my) > Math.abs(mx)) return
+        setDx(Math.max(-140, Math.min(0, mx)))
+      }}
+      onTouchEnd={() => {
+        const done = dx <= -THRESHOLD
+        start.current = null
+        setDx(0)
+        if (done) onUseOne(i)
+      }}
+      onTouchCancel={() => {
+        start.current = null
+        setDx(0)
+      }}
+    >
       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onOpen(i)}>
         <span
           className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[22px]"

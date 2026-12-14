@@ -73,6 +73,20 @@ body {
   outline-offset: 2px;
 }
 
+/* '글자 크게' (설정): 보조 글자 12~13px 를 14~15px 로. 입력 글자는 이미 16px 이상이라 그대로 */
+[data-large-text] .text-xs,
+[data-large-text] .text-\[12px\] {
+  font-size: 14px;
+}
+[data-large-text] .text-\[11px\],
+[data-large-text] .text-\[10px\] {
+  font-size: 12px;
+}
+[data-large-text] .text-\[13px\],
+[data-large-text] .text-sm {
+  font-size: 15px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
