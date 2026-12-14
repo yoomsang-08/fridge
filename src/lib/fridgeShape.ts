@@ -217,7 +217,7 @@ export function sortByUrgency(items: Item[]): Item[] {
 
 /**
  * three.js 는 CSS 클래스를 못 쓰니 디자인 토큰(index.css 의 --color-*)을 실제 색 값으로 읽는다.
- * 변수가 아직 없으면(테스트 등) 토큰 기본값을 쓴다.
+ * 아래 값은 밝은 화면 값(index.css @theme 와 같음, theme.test.ts 가 확인). 변수가 아직 없으면(테스트 등) 이 값을 쓴다.
  */
 const TOKEN_FALLBACK = {
   bg: '#f3f5f2',
@@ -247,6 +247,14 @@ export function token(name: Token): string {
   if (typeof document === 'undefined') return TOKEN_FALLBACK[name]
   const v = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
   return v || TOKEN_FALLBACK[name]
+}
+
+/**
+ * 3D 냉장고 안의 '실물'(메모 종이, 현수막, 식품 배지, 선택 테두리) 색. 어두운 화면에서도 냉장고는 밝은 물건이라
+ * 밝은 화면 토큰 값을 그대로 쓴다. 화면 바탕처럼 앱 화면을 따라야 하는 것만 token() 을 쓴다.
+ */
+export function lightToken(name: Token): string {
+  return TOKEN_FALLBACK[name]
 }
 
 /** 기한 단계별 테두리 색 토큰. 여유·기한 없음은 테두리 없음 */

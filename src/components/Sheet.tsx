@@ -22,7 +22,7 @@ export function Sheet({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex animate-[fade-in_150ms_ease-out] items-end justify-center bg-ink/40 sm:items-center sm:p-6"
+      className="fixed inset-0 z-40 flex animate-[fade-in_150ms_ease-out] items-end justify-center bg-shade/40 sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div

@@ -15,6 +15,7 @@ import {
   pocketRectInDoor,
   shapeOfItem,
   sortByUrgency,
+  lightToken,
   tintHex,
   token,
   type DoorSpec,
@@ -27,6 +28,7 @@ import { bodyColor, foodColor, SHAPE_HEIGHT } from '../lib/container3d'
 import { MODEL_HEIGHT, pickModel } from '../lib/model3d'
 import { emojiOfItem, lookOfName } from '../lib/foodLook'
 import { Container3D } from './Container3D'
+import { useTheme } from '../lib/theme'
 import type { Compartment, FridgePhoto, Item, Note } from '../lib/types'
 
 export type CameraPreset = 'front' | 'left' | 'right' | 'top'
@@ -69,6 +71,11 @@ const NOTE_STEP = 0.215
 const TAP_SLOP = 6
 
 const isTap = (e: ThreeEvent<MouseEvent>) => e.delta <= TAP_SLOP
+
+/** 빛을 받지 않는 종이·사진(meshBasicMaterial)의 밝기. 어두운 화면에서는 눈부시지 않게 조금 낮춘다 (index.css 메모 종이 -10% 와 맞춤) */
+/** 어두운 화면에서 냉장고 빛·문 앞판 자체 밝기를 낮추는 비율 */
+const sceneLight = () => (document.documentElement.dataset.theme === 'dark' ? 0.6 : 1)
+const paperTint = () => (document.documentElement.dataset.theme === 'dark' ? '#e6e6e6' : '#ffffff')
 
 // ---------- 이모지 텍스처 ----------
 
@@ -154,20 +161,20 @@ function noteTexture(note: Note, day?: MagnetKind) {
   return cachedTexture(
     `note|${note.id}|${note.color}|${note.body}|${day ?? ''}`,
     (g) => {
-      g.fillStyle = token(`note-${note.color}`)
+      g.fillStyle = lightToken(`note-${note.color}`)
       g.beginPath()
       g.roundRect(0, 0, 256, 256, 10)
       g.fill()
       const magnet = magnetOf(note.body, day)
       g.textAlign = 'center'
       if (isArt(magnet)) {
-        drawArt(g, magnet, 128, 28, 50, token)
+        drawArt(g, magnet, 128, 28, 50, lightToken)
       } else if (magnet === 'heart') {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.font = `44px ${FONT}`
         g.fillText('♥', 128, 46)
       } else if (magnet === 'cake') {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.beginPath()
         g.roundRect(104, 22, 48, 28, 5)
         g.fill()
@@ -182,12 +189,12 @@ function noteTexture(note: Note, day?: MagnetKind) {
         g.arc(128, 26, 9, 0, Math.PI * 2)
         g.fill()
       } else {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.beginPath()
         g.arc(128, 24, 13, 0, Math.PI * 2)
         g.fill()
       }
-      g.fillStyle = token('ink')
+      g.fillStyle = lightToken('ink')
       g.font = `bold 44px ${FONT}`
       g.textAlign = 'left'
       // 어절(띄어쓰기) 단위로 줄바꿈(keep-all). 한 어절이 한 줄보다 길 때만 글자 단위로 자른다
@@ -272,15 +279,15 @@ function DoorPhoto({ photo, position, tilt, onOpen }: { photo: FridgePhoto; posi
     >
       <mesh>
         <planeGeometry args={[PHOTO_W, fh]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        <meshBasicMaterial color={paperTint()} toneMapped={false} />
       </mesh>
       <mesh position={[0, fh / 2 - pad - ih / 2, 0.0005]}>
         <planeGeometry args={[iw, ih]} />
-        {tex ? <meshBasicMaterial key="photo" map={tex} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#e5e7e6" />}
+        {tex ? <meshBasicMaterial key="photo" map={tex} color={paperTint()} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#e5e7e6" />}
       </mesh>
       <mesh position={[0, fh / 2 - 0.004, 0.001]}>
         <circleGeometry args={[0.011, 20]} />
-        <meshBasicMaterial color={token('accent')} toneMapped={false} />
+        <meshBasicMaterial color={lightToken('accent')} toneMapped={false} />
       </mesh>
     </group>
   )
@@ -293,14 +300,14 @@ function bannerTexture(c: Celebration) {
     (g) => {
       const w = 1040
       // 가랜드: 처진 줄에 깃발
-      g.strokeStyle = token('muted')
+      g.strokeStyle = lightToken('muted')
       g.lineWidth = 3
       g.beginPath()
       g.moveTo(10, 8)
       g.quadraticCurveTo(w / 2, 58, w - 10, 8)
       g.stroke()
       if (c.snow) {
-        g.fillStyle = token('note-sky')
+        g.fillStyle = lightToken('note-sky')
         for (const [x, y, r] of [[40, 70, 9], [150, 120, 6], [980, 60, 8], [900, 130, 6], [60, 200, 7], [1000, 210, 9]]) {
           g.beginPath()
           g.arc(x, y, r, 0, Math.PI * 2)
@@ -316,17 +323,17 @@ function bannerTexture(c: Celebration) {
         const charm = c.charms?.[i % c.charms.length]
         if (charm) {
           // 명절: 깃발 대신 그날의 장식
-          g.strokeStyle = token('muted')
+          g.strokeStyle = lightToken('muted')
           g.lineWidth = 2
           g.beginPath()
           g.moveTo(x, y)
           g.lineTo(x, y + 6)
           g.stroke()
-          drawArt(g, charm, x, y + 6 + fw * 0.5, fw * 1.05, token)
+          drawArt(g, charm, x, y + 6 + fw * 0.5, fw * 1.05, lightToken)
           continue
         }
-        g.fillStyle = token(BUNTING[i % BUNTING.length])
-        g.strokeStyle = token('line')
+        g.fillStyle = lightToken(BUNTING[i % BUNTING.length])
+        g.strokeStyle = lightToken('line')
         g.lineWidth = 2
         g.beginPath()
         g.moveTo(x - fw / 2, y)
@@ -337,15 +344,15 @@ function bannerTexture(c: Celebration) {
         g.stroke()
       }
       // 축하 문구 카드
-      g.fillStyle = token('surface')
+      g.fillStyle = lightToken('surface')
       g.beginPath()
       g.roundRect(90, 92, w - 180, 160, 30)
       g.fill()
       g.textAlign = 'center'
-      g.fillStyle = token('accent')
+      g.fillStyle = lightToken('accent')
       g.font = `800 62px ${FONT}`
       g.fillText(c.title, w / 2, 160)
-      g.fillStyle = token('muted')
+      g.fillStyle = lightToken('muted')
       g.font = `600 44px ${FONT}`
       g.fillText(c.message, w / 2, 226)
     },
@@ -363,7 +370,7 @@ function CelebrationBanner({ shape, celebration }: { shape: FridgeShape; celebra
   return (
     <mesh position={[0, H - 0.012 - bh / 2, D / 2 + 0.006]} renderOrder={2}>
       <planeGeometry args={[bw, bh]} />
-      <meshBasicMaterial map={bannerTexture(celebration)} transparent toneMapped={false} depthWrite={false} />
+      <meshBasicMaterial map={bannerTexture(celebration)} color={paperTint()} transparent toneMapped={false} depthWrite={false} />
     </mesh>
   )
 }
@@ -429,7 +436,7 @@ function ItemMesh({
       {ring && (
         <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[s * 0.44, s * 0.52, 32]} />
-          <meshBasicMaterial color={token(ring)} side={THREE.DoubleSide} />
+          <meshBasicMaterial color={lightToken(ring)} side={THREE.DoubleSide} />
         </mesh>
       )}
       {/* 이름표: 작게, 늘 카메라 쪽 */}
@@ -443,7 +450,7 @@ function ItemMesh({
 function MoreBadge({ count, size, position }: { count: number; size: number; position: [number, number, number] }) {
   return (
     <sprite position={[position[0], position[1] + size * 0.3, position[2]]} scale={[size * 1.2, size * 0.6, 1]}>
-      <spriteMaterial map={pillTexture(`+${count}`, token('sunken'), token('muted'))} transparent depthWrite={false} />
+      <spriteMaterial map={pillTexture(`+${count}`, lightToken('sunken'), lightToken('muted'))} transparent depthWrite={false} />
     </sprite>
   )
 }
@@ -553,26 +560,26 @@ function CabinetCompartment({
           <mesh position={[0, 0.009, 0]}>
             <boxGeometry args={[w + 0.024, 0.018, d + 0.01]} />
             <meshStandardMaterial color={shape.wood.board} roughness={0.75} />
-            {selected && <Edges color={token('accent')} />}
+            {selected && <Edges color={lightToken('accent')} />}
           </mesh>
         )
       ) : bin ? (
         <mesh position={[0, binH / 2, 0]}>
           <boxGeometry args={[w, binH, d]} />
           <meshStandardMaterial {...glass} opacity={0.18} depthWrite={false} />
-          <Edges color={selected ? token('accent') : '#9aa59f'} />
+          <Edges color={selected ? lightToken('accent') : '#9aa59f'} />
         </mesh>
       ) : (
         <mesh position={[0, 0.004, 0]}>
           <boxGeometry args={[w + 0.02, 0.008, d]} />
           <meshStandardMaterial {...glass} />
-          {selected && <Edges color={token('accent')} />}
+          {selected && <Edges color={lightToken('accent')} />}
         </mesh>
       )}
       {/* 칸 선택용 투명 영역 */}
       <mesh position={[0, h / 2, 0]} {...hitHandlers(c.id, onSelect)}>
         <boxGeometry args={[w, h, d]} />
-        <meshBasicMaterial color={token('accent')} transparent opacity={selected ? 0.12 : 0} depthWrite={false} />
+        <meshBasicMaterial color={lightToken('accent')} transparent opacity={selected ? 0.12 : 0} depthWrite={false} />
       </mesh>
       <ItemGrid items={items} width={w - 0.02} depth={d} maxSize={h * 0.6} floorY={shape.wood && !bin ? 0.018 : 0.008} onOpen={onOpen} spread={!!shape.wood} />
     </group>
@@ -584,7 +591,7 @@ function Basket({ w, h, d, color, selected }: { w: number; h: number; d: number;
   const t = 0.012
   const front = h * 0.4
   const mat = <meshStandardMaterial color={color} roughness={0.85} />
-  const edge = selected ? <Edges color={token('accent')} /> : null
+  const edge = selected ? <Edges color={lightToken('accent')} /> : null
   return (
     <group>
       <RoundedBox args={[w, t, d]} radius={t / 2} position={[0, t / 2, 0]}>
@@ -777,7 +784,7 @@ function Door({
               map={satinTexture(SATIN)}
               emissiveMap={satinTexture(SATIN)}
               emissive="#ffffff"
-              emissiveIntensity={0.55}
+              emissiveIntensity={0.55 * sceneLight()}
               metalness={0.05}
               roughness={0.45}
             />
@@ -800,8 +807,8 @@ function Door({
             <spriteMaterial
               map={pillTexture(
                 `${hiddenWarnings.level === 'expired' ? '지남' : '3일'} ${hiddenWarnings.count}`,
-                token(`${hiddenWarnings.level}-soft`),
-                token(hiddenWarnings.level),
+                lightToken(`${hiddenWarnings.level}-soft`),
+                lightToken(hiddenWarnings.level),
               )}
               transparent
             />
@@ -821,7 +828,7 @@ function Door({
             }}
           >
             <planeGeometry args={[NOTE_SIZE, NOTE_SIZE]} />
-            <meshBasicMaterial map={noteTexture(n, dayMagnet)} toneMapped={false} />
+            <meshBasicMaterial map={noteTexture(n, dayMagnet)} color={paperTint()} toneMapped={false} />
           </mesh>
         ))}
         {photos.map((p, i) => (
@@ -896,7 +903,7 @@ function Pocket({
             <mesh position={[0, lipH / 2, -POCKET_DEPTH / 2]}>
               <boxGeometry args={[w, lipH, 0.006]} />
               <meshStandardMaterial {...glass} opacity={0.45} />
-              {selected && <Edges color={token('accent')} />}
+              {selected && <Edges color={lightToken('accent')} />}
             </mesh>
             <ItemGrid
               items={tierItems}
@@ -911,7 +918,7 @@ function Pocket({
       })}
       <mesh position={[0, h / 2, 0]} {...hitHandlers(c.id, onSelect)}>
         <boxGeometry args={[w, h, POCKET_DEPTH]} />
-        <meshBasicMaterial color={token('accent')} transparent opacity={selected ? 0.15 : 0} depthWrite={false} />
+        <meshBasicMaterial color={lightToken('accent')} transparent opacity={selected ? 0.15 : 0} depthWrite={false} />
       </mesh>
     </group>
   )
@@ -1001,7 +1008,7 @@ function eggTexture() {
     g.beginPath()
     g.ellipse(64, 66, 56, 48, -0.2, 0, Math.PI * 2)
     g.fill()
-    g.strokeStyle = token('line')
+    g.strokeStyle = lightToken('line')
     g.lineWidth = 3
     g.stroke()
     g.fillStyle = '#f6c343'
@@ -1187,6 +1194,9 @@ export default function Fridge3D(props: Props) {
   const { shape, compartments, itemsByCompartment, selectedId, doorOpen, camera, cameraNonce, onSelect, onToggleDoor, onOpenItem, onEgg, egg, notes = [], onOpenNotes, photos = [], celebration } =
     props
   const H = shape.height / 1000
+  // 어두운 화면: 바탕은 bg 토큰을 따르고, 흰 냉장고가 눈부시지 않게 빛을 60% 로
+  useTheme()
+  const light = sceneLight()
   const banner = celebration && celebration.banner !== false ? celebration : null
   // 냉장고를 한 바퀴 돌리면 문 자석이 통통 (이스터에그)
   const [spins, setSpins] = useState(0)
@@ -1235,9 +1245,9 @@ export default function Fridge3D(props: Props) {
     >
       <color attach="background" args={[token('bg')]} />
       {/* 팬트리는 냉장고보다 살짝 따뜻한 빛 */}
-      <hemisphereLight args={shape.wood ? ['#fff6ea', '#d9cbb6', 1.4] : ['#ffffff', '#cbd5e1', 1.4]} />
-      <directionalLight position={[2, 4, 5]} intensity={1.6} />
-      <directionalLight position={[-3, 2, 2]} intensity={0.5} />
+      <hemisphereLight args={shape.wood ? ['#fff6ea', '#d9cbb6', 1.4 * light] : ['#ffffff', '#cbd5e1', 1.4 * light]} />
+      <directionalLight position={[2, 4, 5]} intensity={1.6 * light} />
+      <directionalLight position={[-3, 2, 2]} intensity={0.5 * light} />
       {!shape.wood && <pointLight position={[0, (shape.height / 1000) * 0.9, 0]} intensity={0.6} distance={2} />}
       {/* 문 없는 팬트리는 '닫힘' 클로즈업 대상이 아니다 */}
       <CameraRig

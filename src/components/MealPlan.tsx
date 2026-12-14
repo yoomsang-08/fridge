@@ -698,7 +698,7 @@ function MealSheet({
                 return (
                   <Chip key={i.id} active={on} tone={on ? 'default' : 'suggest'} aria-pressed={on} className="max-w-full" onClick={() => toggleItem(i)}>
                     <span className="min-w-0 truncate">{i.name}</span>
-                    <span className={cx('shrink-0 text-[13px] font-bold', on ? 'text-white/80' : LEVEL_TEXT[expiryLevel(i.expiry_date)])}>
+                    <span className={cx('shrink-0 text-[13px] font-bold', on ? 'text-on-ink/80' : LEVEL_TEXT[expiryLevel(i.expiry_date)])}>
                       {expiryLabel(i.expiry_date)}
                     </span>
                   </Chip>

@@ -9,7 +9,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-white active:bg-accent-strong',
+  primary: 'bg-accent text-on-accent active:bg-accent-strong',
   secondary: 'bg-accent-soft text-accent active:brightness-95',
   ghost: 'bg-sunken text-ink active:brightness-95',
   danger: 'bg-expired-soft text-expired active:brightness-95',
@@ -63,7 +63,7 @@ export function Chip({
         tone === 'suggest'
           ? 'border-transparent bg-accent-soft font-semibold text-accent'
           : active
-            ? 'border-ink bg-ink font-semibold text-white'
+            ? 'border-ink bg-ink font-semibold text-on-ink'
             : 'border-line bg-surface text-ink active:bg-sunken',
         className,
       )}
@@ -92,7 +92,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(v)}
           className={cx(
             'rounded-[9px] px-3 py-1.5 transition sm:min-h-11 sm:px-4',
-            value === v ? 'bg-surface font-bold text-ink shadow-card' : 'text-muted',
+            value === v ? 'bg-raised font-bold text-ink shadow-card' : 'text-muted',
           )}
         >
           {label}
@@ -201,7 +201,7 @@ export function SunnyEgg({ size = 36 }: { size?: number }) {
 export function Logo({ size = 36 }: { size?: number }) {
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-[30%] bg-accent"
+      className="keep-light grid shrink-0 place-items-center overflow-hidden rounded-[30%] bg-accent"
       style={{ width: size, height: size }}
       aria-hidden
     >
@@ -272,7 +272,7 @@ export function ToastHost({ aboveFab = false }: { aboveFab?: boolean }) {
     <div
       role="status"
       className={cx(
-        'fixed inset-x-4 z-[60] mx-auto flex max-w-md animate-[sheet-up_200ms_ease-out] items-center gap-3 rounded-2xl bg-ink pr-2 pl-4 text-sm text-white shadow-card',
+        'fixed inset-x-4 z-[60] mx-auto flex max-w-md animate-[sheet-up_200ms_ease-out] items-center gap-3 rounded-2xl bg-ink pr-2 pl-4 text-sm text-on-ink shadow-card',
         !t.over && 'py-2',
         t.over
           ? 'top-[calc(0.25rem+env(safe-area-inset-top))] py-1'
@@ -285,7 +285,7 @@ export function ToastHost({ aboveFab = false }: { aboveFab?: boolean }) {
       <span className="min-w-0 flex-1 break-keep">{t.text}</span>
       {t.action && (
         <button
-          className="h-9 shrink-0 rounded-xl px-3 font-bold text-accent-soft active:bg-white/10"
+          className="h-9 shrink-0 rounded-xl px-3 font-bold text-accent-soft active:bg-on-ink/10"
           onClick={() => {
             const a = t.action
             setT(null)

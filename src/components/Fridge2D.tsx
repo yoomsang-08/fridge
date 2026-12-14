@@ -1,4 +1,4 @@
-import { categoryOf } from '../lib/categories'
+import { categoryOf, tintBg } from '../lib/categories'
 import { emojiOfItem } from '../lib/foodLook'
 import { expiryLevel, type ExpiryLevel } from '../lib/expiry'
 import {
@@ -144,7 +144,7 @@ function Chips({ box, items, onOpen, label }: { box: Box; items: Item[]; onOpen:
             }}
           >
             <title>{`${it.name} ${it.quantity}${it.unit}${it.expiry_date ? ` · ${it.expiry_date}` : ''}`}</title>
-            <circle cx={x} cy={y} r={d / 2 - 5} fill={tintHex(cat.tint)} className={ring ?? 'stroke-line'} strokeWidth={ring ? 9 : 3} />
+            <circle cx={x} cy={y} r={d / 2 - 5} style={{ fill: tintBg(tintHex(cat.tint)) }} className={ring ?? 'stroke-line'} strokeWidth={ring ? 9 : 3} />
             <text x={x} y={y + d * 0.04} fontSize={d * 0.5} textAnchor="middle" dominantBaseline="middle" className="select-none">
               {emojiOfItem(it, cat.emoji)}
             </text>
@@ -336,7 +336,7 @@ function DoorPhotos({ door, photos, onOpen }: { door: Box; photos: FridgePhoto[]
     <g
       role="button"
       aria-label={`사진 ${photos.length}장 보기`}
-      className="cursor-pointer"
+      className="keep-light cursor-pointer"
       onClick={(e) => {
         e.stopPropagation()
         onOpen?.()
@@ -349,7 +349,7 @@ function DoorPhotos({ door, photos, onOpen }: { door: Box; photos: FridgePhoto[]
         return (
           <g key={p.id} transform={`rotate(${PHOTO_TILT[i % PHOTO_TILT.length]} ${x + PHOTO_W / 2} ${y + h / 2})`}>
             <foreignObject x={x} y={y} width={PHOTO_W} height={h}>
-              <div className="h-full w-full border-[3px] border-line bg-white p-[14px] pb-[54px]">
+              <div className="h-full w-full border-[3px] border-line bg-surface p-[14px] pb-[54px]">
                 <img src={p.url} alt="" className="h-full w-full object-cover" />
               </div>
             </foreignObject>
@@ -377,7 +377,7 @@ function DoorNotes({ door, notes, onOpen, dayMagnet }: { door: Box; notes: Note[
     <g
       role="button"
       aria-label={`메모 ${notes.length}개 보기`}
-      className="cursor-pointer"
+      className="keep-light cursor-pointer"
       onClick={(e) => {
         e.stopPropagation()
         onOpen?.()
