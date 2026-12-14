@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Copy, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { cx } from '../lib/cx'
+import { eggToast } from '../lib/eggToast'
 import { showToast } from '../lib/toast'
 import { expiryLabel, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
 import {
@@ -226,7 +227,20 @@ export function MealPlanView({ meals, items, reactions, onReact, shopping, onSho
           idsOf={(d, s) => map.get(mealKey(d, s))?.item_ids ?? []}
           onClose={() => setEditing(null)}
           onSave={async (slot, menu, ids, kid, amounts) => {
+            // 이스터에그: 이번 주 모든 끼니가 이 저장으로 처음 다 채워질 때
+            const cells = one.flatMap((d) => slots.map((s) => [d.date, s] as const))
+            const here = cells.some(([d, s]) => d === editing.date && s === slot)
+            const wasEmpty = (() => {
+              const t = menuOf(editing.date, slot)
+              return !t.adult && !t.kid
+            })()
+            const allFilled = cells.every(([d, s]) => {
+              if (d === editing.date && s === slot) return !!(menu.trim() || kid.trim())
+              const t = menuOf(d, s)
+              return !!(t.adult || t.kid)
+            })
             await onSave(editing.date, slot, menu, ids, kid, amounts)
+            if (here && wasEmpty && allFilled) eggToast('이번 주 밥상 완성! 지선 님 수고했어요')
             setEditing(null)
           }}
         />
