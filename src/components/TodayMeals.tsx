@@ -38,17 +38,17 @@ export function TodayMeals({ meals, onOpen }: Props) {
           onClick={onOpen}
           className={cx(
             'flex w-full items-stretch text-left transition active:bg-sunken/60',
-            filled.length === 0 && 'items-center gap-3.5 p-5',
+            filled.length === 0 && 'items-center gap-3 px-4 py-3',
           )}
         >
           {filled.length === 0 ? (
             <>
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-sunken" aria-hidden>
-                <SunnyEgg size={30} />
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sunken" aria-hidden>
+                <SunnyEgg size={26} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-bold">오늘 식단표가 작성되지 않았어요</span>
-                <span className="block text-[13px] text-muted">눌러서 오늘 뭐 먹을지 적어 보세요</span>
+                <span className="block text-[15px] font-bold">오늘 식단표가 작성되지 않았어요</span>
+                <span className="block text-[12px] text-muted">눌러서 오늘 뭐 먹을지 적어 보세요</span>
               </span>
               <ChevronRight size={18} className="shrink-0 text-faint" />
             </>

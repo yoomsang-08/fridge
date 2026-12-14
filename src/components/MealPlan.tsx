@@ -334,13 +334,15 @@ function WeekPager({ wk, onChange }: { wk: number; onChange: (n: number) => void
         <ChevronLeft size={18} />
         이전 주
       </button>
-      <button
-        className={cx(btn, 'flex-1', wk === 0 ? 'text-accent' : 'text-ink')}
-        disabled={wk === 0}
-        onClick={() => onChange(0)}
-      >
-        {wk === 0 ? '이번 주' : `${weekName(wk)} · 이번 주로`}
-      </button>
+      {wk === 0 ? (
+        <span aria-current="date" className="flex min-h-11 flex-1 items-center justify-center text-[15px] font-extrabold text-accent">
+          이번 주
+        </span>
+      ) : (
+        <button className={cx(btn, 'flex-1 text-ink')} onClick={() => onChange(0)}>
+          {`${weekName(wk)} · 이번 주로`}
+        </button>
+      )}
       <button className={btn} disabled={wk >= MEAL_AHEAD_WEEKS} onClick={() => onChange(wk + 1)} aria-label="다음 주">
         다음 주
         <ChevronRight size={18} />
