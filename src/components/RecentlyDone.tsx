@@ -19,14 +19,14 @@ export function RecentlyDone({ history, onRestore }: { history: Item[]; onRestor
       .slice(0, MAX)
   }, [history])
 
+  // 되살릴 게 없으면 설정 첫 화면에 자리를 차지하지 않게 숨김
+  if (rows.length === 0) return null
+
   return (
     <Card className="p-5">
       <h2 className="text-[15px] font-extrabold">실수로 정리했나요?</h2>
       <p className="mt-1 text-sm text-muted">최근 2주 동안 다 먹었거나 버린 식품이에요. 되살리면 원래 칸에 다시 돌아와요.</p>
-      {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">되살릴 식품이 없어요</p>
-      ) : (
-        <ul className="mt-3 flex flex-col">
+      <ul className="mt-3 flex flex-col">
           {(open ? rows : rows.slice(0, FOLD)).map((i) => (
             <li key={i.id} className="flex min-h-12 items-center gap-2">
               <span className="min-w-0 flex-1">
@@ -40,8 +40,7 @@ export function RecentlyDone({ history, onRestore }: { history: Item[]; onRestor
               </Button>
             </li>
           ))}
-        </ul>
-      )}
+      </ul>
       {rows.length > FOLD && (
         <button
           onClick={() => setOpen(!open)}

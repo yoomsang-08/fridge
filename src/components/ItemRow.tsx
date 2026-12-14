@@ -49,7 +49,7 @@ export function ItemRow({
             {expiryLabel(i.expiry_date)}
           </span>
           {i.expiry_date && (
-            <span className="block text-[11px] text-muted">
+            <span className="block text-xs text-muted">
               {i.expiry_type === 'use_by' ? '소비' : '유통'} {i.expiry_date.slice(5).replace('-', '/')}
             </span>
           )}

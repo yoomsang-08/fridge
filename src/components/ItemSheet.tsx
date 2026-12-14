@@ -102,8 +102,9 @@ export function ItemSheet({
   const [categoryTouched, setCategoryTouched] = useState(!!item)
   // 자동으로 고른 칩이 가로 스크롤 밖에 있으면 보이게
   useEffect(() => {
+    if (!categoryTouched && !name.trim() && !prefill?.category) return
     document.querySelector(`[data-cat="${category}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [category])
+  }, [category, categoryTouched, name, prefill?.category])
   const [quantity, setQuantity] = useState(item?.quantity ?? prefill?.quantity ?? 1)
   const [unit, setUnit] = useState(item?.unit ?? prefill?.unit ?? '개')
   const [container, setContainer] = useState<Container | null>(item?.container ?? null)
@@ -432,7 +433,7 @@ export function ItemSheet({
                 <Chip
                   key={c.id}
                   data-cat={c.id}
-                  active={c.id === category}
+                  active={c.id === category && (categoryTouched || !!item || !!name.trim() || !!prefill?.category)}
                   onClick={() => {
                     setCategory(c.id)
                     setCategoryTouched(true)
@@ -445,6 +446,9 @@ export function ItemSheet({
                 </Chip>
               ))}
             </div>
+            {!item && !categoryTouched && !name.trim() && !prefill?.category && (
+              <p className="mt-2 text-xs text-muted">이름을 쓰면 분류가 자동으로 골라져요</p>
+            )}
           </Field>
 
           <Field

@@ -57,7 +57,7 @@ export function StickyNote({
           </span>
         )}
         {status === 'read' && <span className="shrink-0 font-semibold text-accent">읽음</span>}
-        {status === 'unread' && <span className="shrink-0 text-faint">안 읽음</span>}
+        {status === 'unread' && <span className="shrink-0 text-muted">안 읽음</span>}
       </div>
     </button>
   )

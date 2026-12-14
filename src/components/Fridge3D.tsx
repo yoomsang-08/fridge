@@ -804,6 +804,7 @@ function Door({
                 token(hiddenWarnings.level),
               )}
               transparent
+              toneMapped={false}
             />
           </sprite>
         )}
