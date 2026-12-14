@@ -1,4 +1,4 @@
-import { categoryOf } from '../lib/categories'
+import { categoryOf, tintBg } from '../lib/categories'
 import { emojiOfItem } from '../lib/foodLook'
 import { expiryLabel, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
 import type { Item } from '../lib/types'
@@ -25,7 +25,7 @@ export function ItemRow({
       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onOpen(i)}>
         <span
           className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[22px]"
-          style={{ backgroundColor: cat.tint }}
+          style={{ backgroundColor: tintBg(cat.tint) }}
         >
           {emojiOfItem(i, cat.emoji)}
         </span>

@@ -11,6 +11,7 @@ import { MealSlotSettings } from './MealSlotSettings'
 import { RecipeReactionList } from './RecipeReactionList'
 import { MemberDevices } from './MemberDevices'
 import { RecentlyDone } from './RecentlyDone'
+import { ThemeSettings } from './ThemeSettings'
 import { PushSettings } from './PushSettings'
 import { cx } from '../lib/cx'
 import { Button, Card, IconButton } from './ui'
@@ -90,6 +91,8 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
           />
         )}
       </Card>
+
+      <ThemeSettings />
 
       <RecentlyDone history={history} onRestore={(id) => run(() => repo.restoreItem(id))} />
 

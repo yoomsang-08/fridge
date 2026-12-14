@@ -338,7 +338,7 @@ function SummaryCard({ state: s, now, onOpen }: { state: FridgeState; now: numbe
       <span
         className={cx(
           'grid h-11 w-11 shrink-0 place-items-center rounded-2xl',
-          warn ? 'bg-urgent text-white' : s.doorOpen ? 'bg-ink text-white' : 'bg-sunken text-muted',
+          warn ? 'bg-urgent text-on-accent' : s.doorOpen ? 'bg-ink text-on-ink' : 'bg-sunken text-muted',
         )}
       >
         {s.doorOpen ? <DoorOpen size={22} /> : <DoorClosed size={22} />}
@@ -364,7 +364,7 @@ function DoorRow({ state: s, now }: { state: FridgeState; now: number }) {
       <span
         className={cx(
           'grid h-11 w-11 shrink-0 place-items-center rounded-2xl',
-          warn ? 'bg-urgent text-white' : s.doorOpen ? 'bg-ink text-white' : 'bg-sunken text-muted',
+          warn ? 'bg-urgent text-on-accent' : s.doorOpen ? 'bg-ink text-on-ink' : 'bg-sunken text-muted',
         )}
       >
         {s.doorOpen ? <DoorOpen size={22} /> : <DoorClosed size={22} />}

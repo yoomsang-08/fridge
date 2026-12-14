@@ -171,7 +171,7 @@ function Row({
         <span
           className={cx(
             'grid h-6 w-6 place-items-center rounded-md border-2 transition',
-            s.checked ? 'border-accent bg-accent text-white' : 'border-faint bg-surface',
+            s.checked ? 'border-accent bg-accent text-on-accent' : 'border-faint bg-surface',
           )}
         >
           {s.checked && <Check size={16} strokeWidth={3} />}
