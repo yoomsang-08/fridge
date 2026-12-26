@@ -3,9 +3,9 @@ import { emojiOfItem } from '../lib/foodLook'
 import { expiryLevel, type ExpiryLevel } from '../lib/expiry'
 import {
   baseId,
-  behindDoor,
   doorOf,
   isDoorCompartment,
+  itemsBehindDoor,
   pocketRectInDoor,
   sortByUrgency,
   tintHex,
@@ -219,7 +219,7 @@ function ClosedView({ shape, frameW, placed, itemsOf, onOpenDoors, notes, onOpen
       <rect x={0} y={0} width={W} height={H} rx={16} className={cx('fill-sunken', OUTLINE)} strokeWidth={4} />
       {shape.doors.map((d) => {
         const b = scale(d.rect, { x: 0, y: 0, w: W, h: H })
-        const items = placed.filter((c) => behindDoor(shape, d, c)).flatMap(itemsOf)
+        const items = placed.flatMap((c) => itemsBehindDoor(shape, d, c, itemsOf(c)))
         const count = (lv: ExpiryLevel) => items.filter((i) => expiryLevel(i.expiry_date) === lv).length
         const badges = (['expired', 'urgent', 'soon'] as const).filter((lv) => count(lv) > 0)
         const atBottom = d.rect.y + d.rect.h < 0.999

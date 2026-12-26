@@ -83,8 +83,8 @@ const SHAPES: Record<string, Omit<FridgeShape, 'width' | 'height' | 'depth' | 'e
   'samsung-rf85-4door': {
     size: [912, 1853, 930],
     doorDepth: 90,
-    body: '#2e3034',
-    door: { color: '#e6e6e2', metal: false, frame: '#2e3034' },
+    body: '#515251',
+    door: { color: '#e6e6e2', metal: false, frame: '#515251' },
     handle: 'groove-h',
     doors: [
       { id: 'top-left', label: '냉장실 왼쪽 문', rect: { x: 0, y: 0, w: 0.5, h: 0.55 }, hinge: 'left' },
@@ -190,6 +190,18 @@ const overlaps = (a: Layout, b: Layout) => a.x < b.x + b.w && b.x < a.x + a.w &&
 export function behindDoor(shape: FridgeShape, door: DoorSpec, c: Compartment): boolean {
   if (!c.layout) return false
   return isDoorCompartment(c) ? doorOf(shape, c)?.id === door.id : overlaps(door.rect, c.layout)
+}
+
+/**
+ * 닫힌 문에 적을 '그 문 뒤의 식품'. 문 두 개에 걸친 선반은 그림에 놓인 순서(급한 것부터 왼쪽)대로
+ * 왼쪽 문·오른쪽 문에 나눠서, 문마다 적힌 수를 더하면 실제 개수가 된다(두 번 세지 않는다)
+ */
+export function itemsBehindDoor(shape: FridgeShape, door: DoorSpec, c: Compartment, items: Item[]): Item[] {
+  if (!behindDoor(shape, door, c)) return []
+  const sharing = shape.doors.filter((d) => behindDoor(shape, d, c)).sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y)
+  const k = sharing.findIndex((d) => d.id === door.id)
+  const n = sharing.length
+  return sortByUrgency(items).filter((_, i) => Math.floor((i * n) / items.length) === k)
 }
 
 /**

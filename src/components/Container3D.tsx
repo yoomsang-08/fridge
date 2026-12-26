@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react'
+import { Suspense, useEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { LookVariant } from '../lib/foodLook'
@@ -31,8 +31,41 @@ function GlbModel({ model, s, color, band }: { model: ModelKey; s: number; color
     hide.forEach((o) => (o.visible = false))
     return c
   }, [scene, color, band])
-  const k = model.kind === 'food' ? (MODEL_SCALE[model.name] ?? 1) : 1
-  return <primitive object={root} scale={s * k} />
+  useEffect(() => () => root.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose()), [root])
+  const foot = useMemo(() => new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()), [scene])
+  const k = s * (model.kind === 'food' ? (MODEL_SCALE[model.name] ?? 1) : 1)
+  return (
+    <>
+      <primitive object={root} scale={k} />
+      <SoftShadow w={foot.x * k} d={foot.z * k} />
+    </>
+  )
+}
+
+let shadowMap: THREE.CanvasTexture | null = null
+/** 가운데가 진하고 가장자리로 사라지는 둥근 그림자 */
+function softShadowMap() {
+  if (shadowMap) return shadowMap
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  grad.addColorStop(0, 'rgba(0,0,0,1)')
+  grad.addColorStop(0.55, 'rgba(0,0,0,.75)')
+  grad.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 64, 64)
+  return (shadowMap = new THREE.CanvasTexture(c))
+}
+
+/** 접지 그림자: 식품 바닥 크기에 맞춰 선반 위에 '놓인' 느낌 */
+function SoftShadow({ w, d }: { w: number; d: number }) {
+  return (
+    <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[w * 1.3, d * 1.3]} />
+      <meshBasicMaterial map={softShadowMap()} transparent opacity={0.34} depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
 }
 
 /** 낱개 채소·과일의 특징 모양. 꼭지·잎은 모두 같은 초록(LEAF) */
@@ -119,11 +152,17 @@ export function Container3D({ s, color, variant, band, model }: { s: number; col
       </Suspense>
     )
   // 모델이 없는 낱개 채소·과일(귤·키위·고구마·딸기·쌈채소 등)은 지금까지의 도형 그대로
-  if (variant && variant !== 'label') return <Produce variant={variant} s={s} color={color} />
   return (
-    <mesh position={[0, s * 0.3, 0]}>
-      <sphereGeometry args={[s * 0.3, 24, 16]} />
-      <meshStandardMaterial color={color} roughness={0.7} />
-    </mesh>
+    <>
+      {variant && variant !== 'label' ? (
+        <Produce variant={variant} s={s} color={color} />
+      ) : (
+        <mesh position={[0, s * 0.3, 0]}>
+          <sphereGeometry args={[s * 0.3, 24, 16]} />
+          <meshStandardMaterial color={color} roughness={0.7} />
+        </mesh>
+      )}
+      <SoftShadow w={s * 0.62} d={s * 0.6} />
+    </>
   )
 }

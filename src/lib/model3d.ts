@@ -143,3 +143,9 @@ export function pickModel(name: string, shape: Shape3D, chosen: boolean): ModelK
   if (shape === 'bottle') return { kind: 'container', name: bottleModelOfName(name) }
   return { kind: 'container', name: shape }
 }
+
+/** 통·포장만 보여서 모형만으로는 무엇인지 알기 어려운 식품 */
+const PLAIN_PACK = new Set<string>(['kimchi', 'tofu'])
+
+/** 이모지 이름표가 필요한지: 용기·기본 도형이거나, 통에 담겨 알아보기 어려운 식품 모형 */
+export const needsLabel = (model: ModelKey | null) => model?.kind !== 'food' || PLAIN_PACK.has(model.name)
