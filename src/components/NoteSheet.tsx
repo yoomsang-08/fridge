@@ -108,7 +108,7 @@ export function NoteWriteSheet({
                 aria-label={`${c.label} 종이`}
                 onClick={() => setColor(c.id)}
                 className={cx(
-                  'grid h-11 w-11 place-items-center rounded-full border border-line text-ink transition',
+                  'grid h-11 w-11 place-items-center rounded-full border border-line text-shade transition',
                   c.paper,
                   color === c.id && 'ring-2 ring-ink ring-offset-2 ring-offset-surface',
                 )}
@@ -301,7 +301,7 @@ export function PhotoViewSheet({
       title={mine ? '내가 붙인 사진' : `${photo.author_name ?? '누군가'}의 사진`}
       onClose={onClose}
     >
-      <div className="rounded-[4px] bg-white p-2.5 shadow-card">
+      <div className="keep-light rounded-[4px] bg-surface p-2.5 shadow-card">
         <img
           src={photo.url}
           alt=""

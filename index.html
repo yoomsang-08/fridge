@@ -19,6 +19,15 @@
     <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" href="/splash/splash-750x1334.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f3f5f2" />
+    <!-- 화면 밝기(자동/밝게/어둡게)를 그리기 전에 정해 첫 화면이 번쩍이지 않게. 규칙은 src/lib/theme.ts 와 같다 -->
+    <script>
+      try {
+        var p = localStorage.getItem('fridge-theme')
+        var d = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = d ? 'dark' : 'light'
+        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f1412')
+      } catch (e) {}
+    </script>
     <title>냉장고를 부탁해</title>
   </head>
   <body>

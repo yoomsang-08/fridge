@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-import { DAYS_OPTIONS, daysLabel, useCategories, type DaysKey } from '../lib/categories'
+import { DAYS_OPTIONS, daysLabel, useCategories, type DaysKey, tintBg } from '../lib/categories'
 import { cx } from '../lib/cx'
 import type { Repo } from '../lib/repo'
 import { Card } from './ui'
@@ -42,7 +42,7 @@ export function CategoryDaysSettings({ repo, onError }: { repo: Repo; onError: (
               >
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base"
-                  style={{ backgroundColor: c.tint }}
+                  style={{ backgroundColor: tintBg(c.tint) }}
                 >
                   {c.emoji}
                 </span>

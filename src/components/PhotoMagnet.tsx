@@ -12,7 +12,7 @@ export function PhotoMagnet({ photo, onClick, className }: { photo: FridgePhoto;
       onClick={onClick}
       aria-label={`${photo.author_name ?? '누군가'}가 붙인 사진 보기`}
       className={cx(
-        'relative flex w-full flex-col self-start rounded-[4px] bg-white p-2 pb-2.5 text-left shadow-card transition active:scale-[0.98]',
+        'relative flex w-full flex-col self-start keep-light rounded-[4px] bg-surface p-2 pb-2.5 text-left shadow-card transition active:scale-[0.98]',
         tiltOf(photo.id),
         className,
       )}

@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Edges, OrbitControls, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { categoryOf } from '../lib/categories'
 import { expiryLevel } from '../lib/expiry'
 import {
   baseId,
-  behindDoor,
   doorOf,
   isBin,
   isDoorCompartment,
+  itemsBehindDoor,
   LEVEL_RING,
   pocketRectInDoor,
   shapeOfItem,
   sortByUrgency,
+  lightToken,
   tintHex,
   token,
   type DoorSpec,
@@ -24,9 +26,10 @@ import { BUNTING, type Celebration } from '../lib/celebrations'
 import { magnetOf } from '../lib/notes'
 import { drawArt, isArt, type MagnetKind } from '../lib/magnets'
 import { bodyColor, foodColor, SHAPE_HEIGHT } from '../lib/container3d'
-import { MODEL_HEIGHT, pickModel } from '../lib/model3d'
+import { MODEL_HEIGHT, needsLabel, pickModel } from '../lib/model3d'
 import { emojiOfItem, lookOfName } from '../lib/foodLook'
 import { Container3D } from './Container3D'
+import { useTheme } from '../lib/theme'
 import type { Compartment, FridgePhoto, Item, Note } from '../lib/types'
 
 export type CameraPreset = 'front' | 'left' | 'right' | 'top'
@@ -68,7 +71,27 @@ const NOTE_STEP = 0.215
 /** 드래그(회전)와 탭을 구분하는 거리(px) */
 const TAP_SLOP = 6
 
+/**
+ * 화면을 필요할 때만 그려서(frameloop="demand") 멈춰 있던 시간이 첫 dt 에 통째로 들어온다.
+ * 그대로 쓰면 문·카메라가 한 장면 만에 끝까지 가 버리니 한 번에 흐르는 시간을 묶는다
+ */
+const MAX_DT = 1 / 24
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+/** 이번 장면에서 목표까지 남은 거리 중 얼마나 갈지(0~1). 움직임 줄이기면 바로 */
+const ease = (dt: number, speed: number) => (reduceMotion() ? 1 : 1 - Math.exp(-speed * Math.min(dt, MAX_DT)))
+
+/** 바닥 그림자를 드리우는 것(몸체·문)만 모은 층. 식품·누르는 자리는 빼서 그림자를 싸게 다시 굽는다 */
+const SHADOW_LAYER = 1
+const castsFloorShadow = (m: THREE.Object3D | null) => {
+  m?.layers.enable(SHADOW_LAYER)
+}
+
 const isTap = (e: ThreeEvent<MouseEvent>) => e.delta <= TAP_SLOP
+
+/** 빛을 받지 않는 종이·사진(meshBasicMaterial)의 밝기. 어두운 화면에서는 눈부시지 않게 조금 낮춘다 (index.css 메모 종이 -10% 와 맞춤) */
+/** 어두운 화면에서 냉장고 빛·문 앞판 자체 밝기를 낮추는 비율 */
+const sceneLight = () => (document.documentElement.dataset.theme === 'dark' ? 0.6 : 1)
+const paperTint = () => (document.documentElement.dataset.theme === 'dark' ? '#e6e6e6' : '#ffffff')
 
 // ---------- 이모지 텍스처 ----------
 
@@ -154,20 +177,19 @@ function noteTexture(note: Note, day?: MagnetKind) {
   return cachedTexture(
     `note|${note.id}|${note.color}|${note.body}|${day ?? ''}`,
     (g) => {
-      g.fillStyle = token(`note-${note.color}`)
-      g.beginPath()
-      g.roundRect(0, 0, 256, 256, 10)
-      g.fill()
+      // 불투명한 판에 붙이니 귀퉁이까지 꽉 채운다(둥글리면 빈 곳이 검은 점으로 보인다)
+      g.fillStyle = lightToken(`note-${note.color}`)
+      g.fillRect(0, 0, 256, 256)
       const magnet = magnetOf(note.body, day)
       g.textAlign = 'center'
       if (isArt(magnet)) {
-        drawArt(g, magnet, 128, 28, 50, token)
+        drawArt(g, magnet, 128, 28, 50, lightToken)
       } else if (magnet === 'heart') {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.font = `44px ${FONT}`
         g.fillText('♥', 128, 46)
       } else if (magnet === 'cake') {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.beginPath()
         g.roundRect(104, 22, 48, 28, 5)
         g.fill()
@@ -182,12 +204,12 @@ function noteTexture(note: Note, day?: MagnetKind) {
         g.arc(128, 26, 9, 0, Math.PI * 2)
         g.fill()
       } else {
-        g.fillStyle = token('accent')
+        g.fillStyle = lightToken('accent')
         g.beginPath()
         g.arc(128, 24, 13, 0, Math.PI * 2)
         g.fill()
       }
-      g.fillStyle = token('ink')
+      g.fillStyle = lightToken('ink')
       g.font = `bold 44px ${FONT}`
       g.textAlign = 'left'
       // 어절(띄어쓰기) 단위로 줄바꿈(keep-all). 한 어절이 한 줄보다 길 때만 글자 단위로 자른다
@@ -272,15 +294,15 @@ function DoorPhoto({ photo, position, tilt, onOpen }: { photo: FridgePhoto; posi
     >
       <mesh>
         <planeGeometry args={[PHOTO_W, fh]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        <meshBasicMaterial color={paperTint()} toneMapped={false} />
       </mesh>
       <mesh position={[0, fh / 2 - pad - ih / 2, 0.0005]}>
         <planeGeometry args={[iw, ih]} />
-        {tex ? <meshBasicMaterial key="photo" map={tex} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#e5e7e6" />}
+        {tex ? <meshBasicMaterial key="photo" map={tex} color={paperTint()} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#e5e7e6" />}
       </mesh>
       <mesh position={[0, fh / 2 - 0.004, 0.001]}>
         <circleGeometry args={[0.011, 20]} />
-        <meshBasicMaterial color={token('accent')} toneMapped={false} />
+        <meshBasicMaterial color={lightToken('accent')} toneMapped={false} />
       </mesh>
     </group>
   )
@@ -293,14 +315,14 @@ function bannerTexture(c: Celebration) {
     (g) => {
       const w = 1040
       // 가랜드: 처진 줄에 깃발
-      g.strokeStyle = token('muted')
+      g.strokeStyle = lightToken('muted')
       g.lineWidth = 3
       g.beginPath()
       g.moveTo(10, 8)
       g.quadraticCurveTo(w / 2, 58, w - 10, 8)
       g.stroke()
       if (c.snow) {
-        g.fillStyle = token('note-sky')
+        g.fillStyle = lightToken('note-sky')
         for (const [x, y, r] of [[40, 70, 9], [150, 120, 6], [980, 60, 8], [900, 130, 6], [60, 200, 7], [1000, 210, 9]]) {
           g.beginPath()
           g.arc(x, y, r, 0, Math.PI * 2)
@@ -316,17 +338,17 @@ function bannerTexture(c: Celebration) {
         const charm = c.charms?.[i % c.charms.length]
         if (charm) {
           // 명절: 깃발 대신 그날의 장식
-          g.strokeStyle = token('muted')
+          g.strokeStyle = lightToken('muted')
           g.lineWidth = 2
           g.beginPath()
           g.moveTo(x, y)
           g.lineTo(x, y + 6)
           g.stroke()
-          drawArt(g, charm, x, y + 6 + fw * 0.5, fw * 1.05, token)
+          drawArt(g, charm, x, y + 6 + fw * 0.5, fw * 1.05, lightToken)
           continue
         }
-        g.fillStyle = token(BUNTING[i % BUNTING.length])
-        g.strokeStyle = token('line')
+        g.fillStyle = lightToken(BUNTING[i % BUNTING.length])
+        g.strokeStyle = lightToken('line')
         g.lineWidth = 2
         g.beginPath()
         g.moveTo(x - fw / 2, y)
@@ -337,15 +359,15 @@ function bannerTexture(c: Celebration) {
         g.stroke()
       }
       // 축하 문구 카드
-      g.fillStyle = token('surface')
+      g.fillStyle = lightToken('surface')
       g.beginPath()
       g.roundRect(90, 92, w - 180, 160, 30)
       g.fill()
       g.textAlign = 'center'
-      g.fillStyle = token('accent')
+      g.fillStyle = lightToken('accent')
       g.font = `800 62px ${FONT}`
       g.fillText(c.title, w / 2, 160)
-      g.fillStyle = token('muted')
+      g.fillStyle = lightToken('muted')
       g.font = `600 44px ${FONT}`
       g.fillText(c.message, w / 2, 226)
     },
@@ -363,7 +385,7 @@ function CelebrationBanner({ shape, celebration }: { shape: FridgeShape; celebra
   return (
     <mesh position={[0, H - 0.012 - bh / 2, D / 2 + 0.006]} renderOrder={2}>
       <planeGeometry args={[bw, bh]} />
-      <meshBasicMaterial map={bannerTexture(celebration)} transparent toneMapped={false} depthWrite={false} />
+      <meshBasicMaterial map={bannerTexture(celebration)} color={paperTint()} transparent toneMapped={false} depthWrite={false} />
     </mesh>
   )
 }
@@ -376,10 +398,16 @@ function ItemMesh({
   position,
   onOpen,
   space,
+  maxH,
+  labelTop = false,
 }: {
   item: Item
   size: number
+  /** 칸 안에서 쓸 수 있는 높이(m). 병처럼 키 큰 것만 이 높이에 맞춰 줄인다 */
+  maxH: number
   position: [number, number, number]
+  /** 이름표를 앞이 아니라 위에. 문 포켓은 문과 함께 돌아 '앞'이 보는 쪽이 아니라서 */
+  labelTop?: boolean
   onOpen: (i: Item) => void
   space: 'fridge' | 'pantry'
 }) {
@@ -393,9 +421,10 @@ function ItemMesh({
   // 이름으로 낱개 채소·과일을 알아봤고 용기를 따로 안 골랐으면 낱개로(상자 추정은 접는다)
   const kind = produce && !item.container && (picked === 'box' || picked === 'loose') ? 'loose' : picked
   const color = look?.color ? foodColor(look.color, space) : bodyColor(tintHex(cat.tint), kind, space)
-  const s = size * (hover ? 1.08 : 1)
   const model = pickModel(item.name, kind, !!item.container)
-  const h = (model ? MODEL_HEIGHT[model.name] : SHAPE_HEIGHT[kind]) * s
+  const tall = model ? MODEL_HEIGHT[model.name] : SHAPE_HEIGHT[kind]
+  const s = Math.min(size, maxH / tall) * (hover ? 1.08 : 1)
+  const h = tall * s
   return (
     <group
       position={position}
@@ -420,22 +449,19 @@ function ItemMesh({
         <boxGeometry args={[s, Math.max(h, s * 0.4), s * 0.8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      {/* 접지 그림자: 선반 위에 '놓인' 느낌 */}
-      <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[s * 0.55, 32]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.18} depthWrite={false} />
-      </mesh>
       {/* 기한 링: 지남·3일·7일만, 바닥에 얇게 */}
       {ring && (
         <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[s * 0.44, s * 0.52, 32]} />
-          <meshBasicMaterial color={token(ring)} side={THREE.DoubleSide} />
+          <meshBasicMaterial color={lightToken(ring)} side={THREE.DoubleSide} />
         </mesh>
       )}
-      {/* 이름표: 작게, 늘 카메라 쪽 */}
-      <sprite position={[0, Math.max(h * 0.5, s * 0.3), s * 0.42]} scale={[s * 0.4, s * 0.4, 1]}>
-        <spriteMaterial map={chipTexture(emojiOfItem(item, cat.emoji), '#ffffff')} transparent depthWrite={false} />
-      </sprite>
+      {/* 이름표: 모양만으로 무엇인지 알기 어려운 용기·기본 도형에만. 전용 모형이 있으면 가리지 않는다 */}
+      {needsLabel(model) && (
+        <sprite position={labelTop ? [0, h + s * 0.2, 0] : [0, Math.max(h * 0.45, s * 0.26), s * 0.42]} scale={[s * 0.36, s * 0.36, 1]}>
+          <spriteMaterial map={chipTexture(emojiOfItem(item, cat.emoji), '#ffffff')} transparent depthWrite={false} toneMapped={false} />
+        </sprite>
+      )}
     </group>
   )
 }
@@ -443,7 +469,7 @@ function ItemMesh({
 function MoreBadge({ count, size, position }: { count: number; size: number; position: [number, number, number] }) {
   return (
     <sprite position={[position[0], position[1] + size * 0.3, position[2]]} scale={[size * 1.2, size * 0.6, 1]}>
-      <spriteMaterial map={pillTexture(`+${count}`, token('sunken'), token('muted'))} transparent depthWrite={false} />
+      <spriteMaterial map={pillTexture(`+${count}`, lightToken('sunken'), lightToken('muted'))} transparent depthWrite={false} />
     </sprite>
   )
 }
@@ -454,22 +480,32 @@ function ItemGrid({
   width,
   depth,
   maxSize,
+  baseSize = maxSize,
+  maxH,
   floorY,
   onOpen,
   spread = false,
+  labelTop,
 }: {
   items: Item[]
   width: number
   depth: number
   maxSize: number
+  /** 한 줄에 다 안 들어갈 때 줄어드는 한계. 이보다 많으면 뒷줄로 */
+  baseSize?: number
+  /** 칸 안에서 쓸 수 있는 높이(m) */
+  maxH: number
   floorY: number
+  labelTop?: boolean
   onOpen: (i: Item) => void
   /** 팬트리처럼 칸이 넓고 얕으면 크게, 칸 폭 전체에 고르게 */
   spread?: boolean
 }) {
   if (!items.length) return null
   // 넓게 놓을 땐 크게 그리되, 팬트리는 모자라면 안 되니 칸 바닥에 전부 들어갈 때까지 줄인다
-  let size = Math.max(0.035, Math.min(spread ? 0.13 : 0.12, maxSize, spread ? width / 1.2 / Math.min(items.length, 3) : Infinity))
+  let size = Math.max(0.035, Math.min(spread ? 0.15 : maxSize, maxSize, spread ? width / 1.2 / Math.min(items.length, 3) : Infinity))
+  // 냉장고는 크게 시작해서, 앞줄 하나에 다 보일 때까지만 조금씩 줄인다
+  while (!spread && size > baseSize && Math.floor(width / (size * 1.2)) < items.length) size = Math.max(baseSize, size * 0.95)
   while (spread && size > 0.035 && Math.floor(width / (size * 1.2)) * Math.max(1, Math.floor(depth / (size * 1.2))) < items.length) size *= 0.92
   const pitch = size * 1.2
   const cols = Math.max(1, Math.floor(width / pitch))
@@ -487,7 +523,7 @@ function ItemGrid({
   return (
     <>
       {shown.map((it, i) => (
-        <ItemMesh key={it.id} item={it} size={size} position={slot(i)} onOpen={onOpen} space={spread ? 'pantry' : 'fridge'} />
+        <ItemMesh key={it.id} item={it} size={size} position={slot(i)} maxH={maxH} labelTop={labelTop} onOpen={onOpen} space={spread ? 'pantry' : 'fridge'} />
       ))}
       {sorted.length > capacity && <MoreBadge count={sorted.length - shown.length} size={size} position={slot(capacity - 1)} />}
     </>
@@ -496,7 +532,7 @@ function ItemGrid({
 
 // ---------- 칸 ----------
 
-const glass = { color: '#dbeafe', transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0 }
+const glass = { color: '#e2eeec', transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0 }
 
 function hitHandlers(id: string, onSelect: (id: string | null) => void) {
   return {
@@ -553,28 +589,68 @@ function CabinetCompartment({
           <mesh position={[0, 0.009, 0]}>
             <boxGeometry args={[w + 0.024, 0.018, d + 0.01]} />
             <meshStandardMaterial color={shape.wood.board} roughness={0.75} />
-            {selected && <Edges color={token('accent')} />}
+            {selected && <Edges color={lightToken('accent')} />}
           </mesh>
         )
       ) : bin ? (
-        <mesh position={[0, binH / 2, 0]}>
-          <boxGeometry args={[w, binH, d]} />
-          <meshStandardMaterial {...glass} opacity={0.18} depthWrite={false} />
-          <Edges color={selected ? token('accent') : '#9aa59f'} />
-        </mesh>
+        <Drawer w={w} h={binH} d={d} selected={selected} />
       ) : (
         <mesh position={[0, 0.004, 0]}>
           <boxGeometry args={[w + 0.02, 0.008, d]} />
           <meshStandardMaterial {...glass} />
-          {selected && <Edges color={token('accent')} />}
+          {selected && <Edges color={lightToken('accent')} />}
         </mesh>
       )}
       {/* 칸 선택용 투명 영역 */}
       <mesh position={[0, h / 2, 0]} {...hitHandlers(c.id, onSelect)}>
         <boxGeometry args={[w, h, d]} />
-        <meshBasicMaterial color={token('accent')} transparent opacity={selected ? 0.12 : 0} depthWrite={false} />
+        <meshBasicMaterial color={lightToken('accent')} transparent opacity={selected ? 0.12 : 0} depthWrite={false} />
       </mesh>
-      <ItemGrid items={items} width={w - 0.02} depth={d} maxSize={h * 0.6} floorY={shape.wood && !bin ? 0.018 : 0.008} onOpen={onOpen} spread={!!shape.wood} />
+      <ItemGrid
+        items={items}
+        width={w - 0.02}
+        depth={d}
+        maxSize={shape.wood ? h * 0.6 : Math.min(0.17, h * 0.85)}
+        baseSize={Math.min(0.12, h * 0.6)}
+        maxH={h * 0.86}
+        floorY={shape.wood && !bin ? 0.018 : 0.008}
+        onOpen={onOpen}
+        spread={!!shape.wood}
+      />
+    </group>
+  )
+}
+
+/** 냉장고 서랍: 뿌연 반투명 플라스틱 통. 앞판은 조금 더 진하고 윗변에 손잡이 턱이 있다 */
+function Drawer({ w, h, d, selected }: { w: number; h: number; d: number; selected: boolean }) {
+  const t = 0.006
+  const wall = (opacity: number) => <meshStandardMaterial color="#eef3f3" transparent opacity={opacity} roughness={0.35} depthWrite={false} />
+  const lip = selected ? lightToken('accent') : '#f7faf9'
+  return (
+    <group>
+      <mesh position={[0, t / 2, 0]}>
+        <boxGeometry args={[w, t, d]} />
+        {wall(0.55)}
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * (w / 2 - t / 2), h / 2, 0]}>
+          <boxGeometry args={[t, h, d]} />
+          {wall(0.28)}
+        </mesh>
+      ))}
+      <mesh position={[0, h / 2, d / 2 - t / 2]}>
+        <boxGeometry args={[w, h, t]} />
+        {wall(0.26)}
+      </mesh>
+      {/* 손잡이 턱: 앞판 윗변을 두껍게, 그 아래 얇은 그늘 */}
+      <mesh position={[0, h - 0.008, d / 2 + 0.002]}>
+        <boxGeometry args={[w, 0.016, 0.014]} />
+        <meshStandardMaterial color={lip} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, h - 0.02, d / 2 + 0.0005]}>
+        <planeGeometry args={[w, 0.008]} />
+        <meshBasicMaterial color="#5b6b66" transparent opacity={0.22} depthWrite={false} />
+      </mesh>
     </group>
   )
 }
@@ -584,7 +660,7 @@ function Basket({ w, h, d, color, selected }: { w: number; h: number; d: number;
   const t = 0.012
   const front = h * 0.4
   const mat = <meshStandardMaterial color={color} roughness={0.85} />
-  const edge = selected ? <Edges color={token('accent')} /> : null
+  const edge = selected ? <Edges color={lightToken('accent')} /> : null
   return (
     <group>
       <RoundedBox args={[w, t, d]} radius={t / 2} position={[0, t / 2, 0]}>
@@ -607,14 +683,80 @@ function Basket({ w, h, d, color, selected }: { w: number; h: number; d: number;
   )
 }
 
+// ---------- 재질감: 스튜디오 반사 ----------
+
+/**
+ * 폰(손가락 화면 + 짧은 변 600px 미만)은 반사맵을 끄고 바닥 그림자 해상도를 절반으로.
+ * 측정(폰 390 에뮬레이션, 문 연 채 돌리기): 반사맵이 프레임 시간을 약 +23%(24→29.5ms) 올리고,
+ * 그림자 두 겹·가장자리 하이라이트는 차이 없음(±1ms). 정지 화면은 frameloop="demand" 라 비용이 없다.
+ */
+const LITE =
+  typeof matchMedia !== 'undefined' &&
+  matchMedia('(pointer: coarse)').matches &&
+  Math.min(screen.width, screen.height) < 600
+
+const envCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>()
+
+/**
+ * 약한 스튜디오 반사맵. 바깥 껍데기(문·몸체·손잡이)에만 envMap 으로 붙이고
+ * scene.environment 는 건드리지 않아 안쪽·식품 색은 그대로 둔다. 네트워크 없이 한 번만 굽는다.
+ */
+function useStudioEnv(): THREE.Texture | null {
+  const gl = useThree((s) => s.gl)
+  return useMemo(() => {
+    if (LITE) return null
+    let t = envCache.get(gl)
+    if (!t) {
+      const pmrem = new THREE.PMREMGenerator(gl)
+      const room = new RoomEnvironment()
+      t = pmrem.fromScene(room, 0.04, 0.1, 100, { size: 128 }).texture
+      room.dispose()
+      pmrem.dispose()
+      envCache.set(gl, t)
+    }
+    return t
+  }, [gl])
+}
+
+/** 바깥 재질의 반사 세기. 색이 바뀌어 보이지 않을 만큼만 */
+const ENV = { satin: 0.12, metal: 0.07, body: 0.2, groove: 0.3 }
+
+/** 문 가장자리 하이라이트 두께(m). 윗변·여는 쪽 옆변은 밝게, 아랫변은 살짝 어둡게 */
+const EDGE = 0.0035
+
+function DoorEdges({ dw, dh, sign, metal }: { dw: number; dh: number; sign: number; metal: boolean }) {
+  // 빛이 위 앞쪽에서 오니 윗변이 가장 밝고, 여는 쪽 옆변은 그 절반
+  const hi = metal ? 0.32 : 0.75
+  const z = PANEL + 0.0009
+  const w = dw - 0.006
+  const h = dh - 0.006
+  return (
+    <group>
+      <mesh position={[0, h / 2 - EDGE / 2, z]}>
+        <planeGeometry args={[w, EDGE]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={hi} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[sign * (w / 2 - EDGE / 2), 0, z]}>
+        <planeGeometry args={[EDGE, h - EDGE * 2]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={hi * 0.5} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -h / 2 + EDGE / 2, z]}>
+        <planeGeometry args={[w, EDGE]} />
+        <meshBasicMaterial color="#000000" transparent opacity={metal ? 0.18 : 0.07} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
 // ---------- 문 ----------
 
-const GROOVE = '#1c1d20'
+const GROOVE = '#2b2c2c'
 /** 무광 문 앞면 기본색 (디자인 가이드: 밝은 새틴) */
 const SATIN = '#e9ecea'
 
 /** 손잡이: 비스포크는 위아래 문 사이 가로 홈, 쿠쿠는 경첩 반대쪽 옆면의 세로 홈 */
 function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorSpec; dw: number; dh: number; sign: number }) {
+  const env = useStudioEnv()
   if (shape.handle === 'groove-h') {
     // 다른 문과 맞닿는 가로 모서리 쪽에 홈
     const atBottom = door.rect.y + door.rect.h < 0.999
@@ -623,12 +765,12 @@ function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorS
       <>
         <mesh position={[0, y, PANEL + 0.002]}>
           <boxGeometry args={[dw - 0.004, 0.024, 0.004]} />
-          <meshStandardMaterial color={GROOVE} roughness={0.7} />
+          <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
         </mesh>
         {/* 문 안쪽 가장자리의 얇은 세로 손잡이 (2D와 같은 자리) */}
         <mesh position={[sign * (dw / 2 - 0.006), atBottom ? -dh * 0.18 : dh * 0.18, PANEL + 0.002]}>
           <boxGeometry args={[0.006, Math.min(dh * 0.3, 0.3), 0.004]} />
-          <meshStandardMaterial color={GROOVE} roughness={0.7} />
+          <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
         </mesh>
       </>
     )
@@ -636,7 +778,7 @@ function Handle({ shape, door, dw, dh, sign }: { shape: FridgeShape; door: DoorS
   return (
     <mesh position={[sign * (dw / 2 - 0.006), dh * 0.1, PANEL + 0.002]}>
       <boxGeometry args={[0.012, Math.min(dh * 0.3, 0.35), 0.004]} />
-      <meshStandardMaterial color={GROOVE} roughness={0.7} />
+      <meshStandardMaterial color={GROOVE} roughness={0.7} envMap={env} envMapIntensity={ENV.groove} />
     </mesh>
   )
 }
@@ -685,6 +827,7 @@ function Door({
   dayMagnet,
   bounce = 0,
   onOpenNotes,
+  moving,
 }: {
   door: DoorSpec
   shape: FridgeShape
@@ -701,6 +844,8 @@ function Door({
   /** 바뀔 때마다 메모·사진이 한 번 통통 튄다 (냉장고 한 바퀴 이스터에그) */
   bounce?: number
   onOpenNotes?: () => void
+  /** 지금 움직이는 문들. 바닥 그림자가 이걸 보고 따라 움직인다 */
+  moving: Set<string>
   pockets: Compartment[]
   itemsByCompartment: Map<string, Item[]>
   /** 문이 닫혀 있을 때 앞에 띄울 경고: 가장 급한 단계와 그 개수 */
@@ -711,6 +856,7 @@ function Door({
   onOpen: (i: Item) => void
 }) {
   const ref = useRef<THREE.Group>(null)
+  const env = useStudioEnv()
   const W = shape.width / 1000
   const H = shape.height / 1000
   const D = shape.depth / 1000
@@ -726,13 +872,13 @@ function Door({
   const magnets = useRef<THREE.Group>(null)
   const hop = useRef(-1)
   useEffect(() => {
-    if (bounce && !matchMedia('(prefers-reduced-motion: reduce)').matches) hop.current = 0
+    if (bounce && !reduceMotion()) hop.current = 0
   }, [bounce])
   useFrame((state, dt) => {
     const m = magnets.current
     if (m && hop.current >= 0) {
       // 400ms 동안 두 번 통통
-      hop.current += dt
+      hop.current += Math.min(dt, MAX_DT)
       const t = Math.min(1, hop.current / 0.4)
       m.position.y = Math.abs(Math.sin(t * Math.PI * 2)) * 0.03 * (1 - t)
       if (t >= 1) {
@@ -746,16 +892,22 @@ function Door({
     const diff = target - g.rotation.y
     if (Math.abs(diff) < 0.001) {
       g.rotation.y = target
+      moving.delete(door.id)
       return
     }
-    g.rotation.y += diff * Math.min(1, dt * 8)
+    moving.add(door.id)
+    g.rotation.y += diff * ease(dt, 8)
     state.invalidate()
   })
+
+  // 문이 움직이다 사라져도(냉장고를 바꿀 때) 그림자가 계속 다시 구워지지 않게
+  useEffect(() => () => void moving.delete(door.id), [moving, door.id])
 
   return (
     <group ref={ref} position={[hingeX, cy, D / 2 - PANEL]}>
       <group position={[(sign * dw) / 2, 0, 0]}>
         <mesh
+          ref={castsFloorShadow}
           position={[0, 0, PANEL / 2]}
           onClick={(e) => {
             if (!isTap(e)) return
@@ -764,44 +916,47 @@ function Door({
           }}
         >
           <boxGeometry args={[dw, dh, PANEL]} />
-          <meshStandardMaterial color={shape.door.frame} metalness={0.3} roughness={0.5} />
+          <meshStandardMaterial color={shape.door.frame} metalness={0.3} roughness={0.5} envMap={env} envMapIntensity={ENV.body} />
         </mesh>
         {/* 문 앞판: 테두리를 살짝 남기고 덮는다 */}
         <mesh position={[0, 0, PANEL + 0.0006]}>
           <planeGeometry args={[dw - 0.006, dh - 0.006]} />
           {shape.door.metal ? (
-            <meshStandardMaterial color={shape.door.color} metalness={0.55} roughness={0.38} />
+            <meshStandardMaterial color={shape.door.color} metalness={0.55} roughness={0.38} envMap={env} envMapIntensity={ENV.metal} />
           ) : (
             // 조명에 회색으로 죽지 않게 자체 밝기를 조금 더한 새틴
             <meshStandardMaterial
               map={satinTexture(SATIN)}
               emissiveMap={satinTexture(SATIN)}
               emissive="#ffffff"
-              emissiveIntensity={0.55}
+              emissiveIntensity={0.3 * sceneLight()}
               metalness={0.05}
               roughness={0.45}
+              envMap={env}
+              envMapIntensity={ENV.satin}
             />
           )}
         </mesh>
+        {!shape.wood && <DoorEdges dw={dw} dh={dh} sign={sign} metal={shape.door.metal} />}
         <Handle shape={shape} door={door} dw={dw} dh={dh} sign={sign} />
         {shape.display && <DoorDisplay shape={shape} door={door} dw={dw} dh={dh} />}
         {/* 문 가장자리 패킹: 닫았을 때 문 사이로 안이 비치지 않게 */}
         <mesh position={[sign * (dw / 2 - 0.004), 0, -0.012]}>
           <boxGeometry args={[0.016, dh - 0.01, 0.024]} />
-          <meshStandardMaterial color="#9ca3af" />
+          <meshStandardMaterial color="#a5aaa8" />
         </mesh>
         {/* 문 안쪽 면 */}
         <mesh position={[0, 0, -0.001]} rotation={[0, Math.PI, 0]}>
           <planeGeometry args={[dw - 0.02, dh - 0.02]} />
-          <meshStandardMaterial color="#f8fafc" />
+          <meshStandardMaterial color="#fafaf8" />
         </mesh>
         {!open && hiddenWarnings && (
           <sprite position={[0, bannerH ? Math.min(dh / 2 - 0.12, H - 0.012 - bannerH - 0.05 - cy) : dh / 2 - 0.12, PANEL + 0.03]} scale={[0.16, 0.08, 1]}>
             <spriteMaterial
               map={pillTexture(
                 `${hiddenWarnings.level === 'expired' ? '지남' : '3일'} ${hiddenWarnings.count}`,
-                token(`${hiddenWarnings.level}-soft`),
-                token(hiddenWarnings.level),
+                lightToken(`${hiddenWarnings.level}-soft`),
+                lightToken(hiddenWarnings.level),
               )}
               transparent
               toneMapped={false}
@@ -822,7 +977,7 @@ function Door({
             }}
           >
             <planeGeometry args={[NOTE_SIZE, NOTE_SIZE]} />
-            <meshBasicMaterial map={noteTexture(n, dayMagnet)} toneMapped={false} />
+            <meshBasicMaterial map={noteTexture(n, dayMagnet)} color={paperTint()} toneMapped={false} />
           </mesh>
         ))}
         {photos.map((p, i) => (
@@ -892,19 +1047,22 @@ function Pocket({
           <group key={t} position={[0, y, 0]}>
             <mesh position={[0, 0.004, 0]}>
               <boxGeometry args={[w, 0.008, POCKET_DEPTH]} />
-              <meshStandardMaterial color="#e2e8f0" transparent opacity={0.85} />
+              <meshStandardMaterial color="#e6ebea" transparent opacity={0.85} />
             </mesh>
             <mesh position={[0, lipH / 2, -POCKET_DEPTH / 2]}>
               <boxGeometry args={[w, lipH, 0.006]} />
               <meshStandardMaterial {...glass} opacity={0.45} />
-              {selected && <Edges color={token('accent')} />}
+              {selected && <Edges color={lightToken('accent')} />}
             </mesh>
             <ItemGrid
               items={tierItems}
               width={w - 0.01}
               depth={POCKET_DEPTH}
-              maxSize={Math.min(tierH * 0.6, POCKET_DEPTH * 0.8)}
+              maxSize={Math.min(tierH * 0.7, POCKET_DEPTH * 0.95)}
+              baseSize={Math.min(tierH * 0.6, POCKET_DEPTH * 0.8)}
+              maxH={tierH * 0.86}
               floorY={0.008}
+              labelTop
               onOpen={onOpen}
             />
           </group>
@@ -912,7 +1070,7 @@ function Pocket({
       })}
       <mesh position={[0, h / 2, 0]} {...hitHandlers(c.id, onSelect)}>
         <boxGeometry args={[w, h, POCKET_DEPTH]} />
-        <meshBasicMaterial color={token('accent')} transparent opacity={selected ? 0.15 : 0} depthWrite={false} />
+        <meshBasicMaterial color={lightToken('accent')} transparent opacity={selected ? 0.15 : 0} depthWrite={false} />
       </mesh>
     </group>
   )
@@ -926,40 +1084,41 @@ function Cabinet({ shape }: { shape: FridgeShape }) {
   const D = shape.depth / 1000
   const bodyD = D - PANEL
   const zc = -PANEL / 2
+  const env = useStudioEnv()
   const mat = shape.wood ? (
     <meshStandardMaterial color={shape.body} roughness={0.75} />
   ) : (
-    <meshStandardMaterial color={shape.body} metalness={0.3} roughness={0.5} />
+    <meshStandardMaterial color={shape.body} metalness={0.3} roughness={0.5} envMap={env} envMapIntensity={ENV.body} />
   )
   // 팬트리 안쪽은 그늘져도 밝게 보이도록 같은 색으로 살짝 빛나게 해서 식품이 앞으로 떠 보이게
   const inner = shape.wood ? (
     <meshStandardMaterial color={shape.wood.inner} emissive={shape.wood.inner} emissiveIntensity={0.35} roughness={0.9} />
   ) : (
-    <meshStandardMaterial color="#f8fafc" roughness={0.8} />
+    <meshStandardMaterial color="#fafaf8" roughness={0.8} />
   )
   const iw = W - WALL * 2
   const ih = H - WALL * 2
   return (
     <group>
-      {/* 바깥 */}
-      <mesh position={[-W / 2 + WALL / 2, H / 2, zc]}>
-        <boxGeometry args={[WALL, H, bodyD]} />
-        {mat}
-      </mesh>
-      <mesh position={[W / 2 - WALL / 2, H / 2, zc]}>
-        <boxGeometry args={[WALL, H, bodyD]} />
-        {mat}
-      </mesh>
-      <mesh position={[0, H - WALL / 2, zc]}>
-        <boxGeometry args={[W, WALL, bodyD]} />
-        {mat}
-      </mesh>
-      <mesh position={[0, WALL / 2, zc]}>
-        <boxGeometry args={[W, WALL, bodyD]} />
-        {mat}
-      </mesh>
+      {/* 바깥: 옆판은 위아래 판 사이에 끼워 면이 겹쳐 깜빡이지 않게. 뒤판도 바깥은 몸체 색 */}
+      {[-1, 1].map((side) => (
+        <mesh key={side} ref={castsFloorShadow} position={[side * (W / 2 - WALL / 2), H / 2, zc]}>
+          <boxGeometry args={[WALL, H - WALL * 2, bodyD]} />
+          {mat}
+        </mesh>
+      ))}
+      {[H - WALL / 2, WALL / 2].map((y) => (
+        <mesh key={y} ref={castsFloorShadow} position={[0, y, zc]}>
+          <boxGeometry args={[W, WALL, bodyD]} />
+          {mat}
+        </mesh>
+      ))}
       <mesh position={[0, H / 2, -D / 2 + WALL / 2]}>
-        <boxGeometry args={[W, H, WALL]} />
+        <boxGeometry args={[iw, ih, WALL]} />
+        {mat}
+      </mesh>
+      <mesh position={[0, H / 2, -D / 2 + WALL + 0.0005]}>
+        <planeGeometry args={[iw, ih]} />
         {inner}
       </mesh>
       {/* 안쪽 흰 내벽: 바깥 몸체 색과 상관없이 안은 밝게 */}
@@ -1002,7 +1161,7 @@ function eggTexture() {
     g.beginPath()
     g.ellipse(64, 66, 56, 48, -0.2, 0, Math.PI * 2)
     g.fill()
-    g.strokeStyle = token('line')
+    g.strokeStyle = lightToken('line')
     g.lineWidth = 3
     g.stroke()
     g.fillStyle = '#f6c343'
@@ -1052,6 +1211,38 @@ interface Focus {
   y: number
   w: number
   h: number
+}
+
+/** 비스듬한 각도에서 냉장고와 활짝 연 문이 모두 들어오는 가장 가까운 자리. 화면 가운데도 함께 맞춘다 */
+function fitView(shape: FridgeShape, dir: THREE.Vector3, fovY: number, aspect: number) {
+  const W = shape.width / 1000
+  const H = shape.height / 1000
+  const D = shape.depth / 1000
+  const pts: THREE.Vector3[] = []
+  for (const x of [-W / 2, W / 2]) for (const y of [0, H]) for (const z of [-D / 2, D / 2]) pts.push(new THREE.Vector3(x, y, z))
+  for (const d of shape.doors) {
+    const left = d.hinge === 'left'
+    const hx = -W / 2 + (left ? d.rect.x : d.rect.x + d.rect.w) * W
+    const out = (left ? 1 : -1) * d.rect.w * W
+    for (const y of [H - d.rect.y * H, H - (d.rect.y + d.rect.h) * H])
+      pts.push(new THREE.Vector3(hx + out * Math.cos(OPEN_ANGLE), y, D / 2 - PANEL + Math.abs(out) * Math.sin(OPEN_ANGLE)))
+  }
+  const back = dir.clone().normalize()
+  const right = new THREE.Vector3(0, 1, 0).cross(back).normalize()
+  const up = back.clone().cross(right)
+  const ty = Math.tan(fovY / 2) * 0.94
+  const tx = ty * aspect
+  const p = pts.map((v) => [v.dot(right), v.dot(up), v.dot(back)])
+  // 한 축에서 양쪽 끝이 화면에 닿는 거리와 그때의 가운데
+  const axis = (k: 0 | 1, t: number) => {
+    const hi = Math.max(...p.map((q) => q[k] + q[2] * t))
+    const lo = Math.min(...p.map((q) => q[k] - q[2] * t))
+    return { dist: (hi - lo) / 2 / t, mid: (hi + lo) / 2 }
+  }
+  const ax = axis(0, tx)
+  const ay = axis(1, ty)
+  const target = right.clone().multiplyScalar(ax.mid).addScaledVector(up, ay.mid)
+  return { target, position: target.clone().addScaledVector(back, Math.max(ax.dist, ay.dist)) }
 }
 
 function CameraRig({
@@ -1106,34 +1297,35 @@ function CameraRig({
       invalidate()
       return
     }
-    // 문을 연 상태(폭 ≈ 2.6배)까지 화면에 들어오게
+    if (preset !== 'front') {
+      const dir = { left: [-0.8, 0.2, 0.75], right: [0.8, 0.2, 0.75], top: [0, 1.4, 0.7] }[preset]
+      const v = fitView(shape, new THREE.Vector3(...dir), fov, aspect)
+      goal.current = v.position
+      goalTarget.current = v.target
+      invalidate()
+      return
+    }
     const open = shape.doors.length === 0
     const fitH = (H * (open ? 1.02 : 1.0)) / 2 / Math.tan(fov / 2)
-    // 비스듬히 볼 땐 열린 문이 화면 옆으로 더 나오니 여유를 둔다
     // 문 없는 선반장은 문 몫의 여유가 필요 없어 카드 폭 80~85%까지 당긴다
     // 문 연 냉장고 정면은 열린 문 끝이 살짝 걸칠 만큼만 여유를 둬서 식품이 크게 보이게
-    const spanW = open ? (preset === 'left' || preset === 'right' ? 1.5 : 1.2) : preset === 'left' || preset === 'right' ? 2.9 : 1.3
+    const spanW = open ? 1.2 : 1.3
     const fitW = (W * spanW) / 2 / Math.tan(fov / 2) / aspect
     const fitClosed = W / 0.85 / 2 / Math.tan(fov / 2) / aspect
     const dist = closeUp
       ? (portrait ? fitClosed : Math.max(fitClosed, fitH)) + shape.depth / 2000
       : Math.max(fitH, fitW) + shape.depth / 1000
-    const dir =
-      preset === 'front'
-        ? new THREE.Vector3(0, 0.12, 1)
-        : preset === 'left'
-          ? new THREE.Vector3(-0.8, 0.2, 0.75)
-          : preset === 'right'
-            ? new THREE.Vector3(0.8, 0.2, 0.75)
-            : new THREE.Vector3(0, 1.4, 0.7)
-    goal.current = dir.normalize().multiplyScalar(dist).add(center)
-    goalTarget.current = center.clone()
+    const target = center.clone()
+    // 세로 화면 클로즈업은 아래가 잘리는 대신 냉장고 윗변(가랜드·'지남' 표시)이 꼭 보이게
+    if (closeUp && portrait) target.y = Math.max(H / 2, H * 1.025 - (dist - shape.depth / 2000) * Math.tan(fov / 2))
+    goal.current = new THREE.Vector3(0, 0.12, 1).normalize().multiplyScalar(dist).add(target)
+    goalTarget.current = target
     invalidate()
   }, [preset, nonce, shape, camera, size, H, W, center, closeUp, portrait, fx0, fy0, fw0, fh0, invalidate])
 
   useFrame((state, dt) => {
     if (!goal.current) return
-    const k = Math.min(1, dt * 6)
+    const k = ease(dt, 6)
     camera.position.lerp(goal.current, k)
     // 바라보는 곳도 같이 옮겨야 칸으로 다가갈 때 화면이 튀지 않는다
     if (goalTarget.current) controls.current?.target.lerp(goalTarget.current, k)
@@ -1182,15 +1374,59 @@ function CameraRig({
   )
 }
 
+// ---------- 바닥 그림자 ----------
+
+/**
+ * 두 겹: 넓고 옅은 번짐 + 바로 밑의 짙고 좁은 띠(떠 보이지 않게). 몸체와 문만 드리운다.
+ * 문이 움직이는 동안에만 매 장면 다시 굽고, 멈추면 마지막으로 한 번 더 굽고 쉰다
+ */
+function FloorShadows({ shape, moving }: { shape: FridgeShape; moving: Set<string> }) {
+  const [swinging, setSwinging] = useState(false)
+  const invalidate = useThree((s) => s.invalidate)
+  const group = useRef<THREE.Group>(null)
+  const get = useThree((s) => s.get)
+  // 그림자 카메라가 '장면'을 찍을 때만 몸체·문 층으로 좁힌다. 이어지는 번짐 단계는 기본 층을 써서 바로 되돌린다
+  useLayoutEffect(() => {
+    const mine = (cam: THREE.Camera) => cam.parent?.parent === group.current
+    const { scene } = get()
+    const { onBeforeRender, onAfterRender } = scene
+    scene.onBeforeRender = (_gl, _scene, cam) => void (mine(cam) && cam.layers.set(SHADOW_LAYER))
+    scene.onAfterRender = (_gl, _scene, cam) => void (mine(cam) && cam.layers.set(0))
+    return () => {
+      scene.onBeforeRender = onBeforeRender
+      scene.onAfterRender = onAfterRender
+    }
+  }, [get])
+  useEffect(() => invalidate(), [swinging, invalidate])
+  useFrame(() => {
+    if (moving.size > 0 !== swinging) setSwinging(moving.size > 0)
+  })
+  // 활짝 연 문 끝까지 들어가는 크기
+  const reach = shape.depth / 1000 + 2 * Math.max(0, ...shape.doors.map((d) => (d.rect.w * shape.width) / 1000))
+  const near = Math.max(shape.width / 1000, reach) + 0.4
+  const far = near + 0.7
+  const common = { resolution: LITE ? 256 : 512, frames: swinging ? Infinity : 1 }
+  return (
+    <group ref={group}>
+      <ContactShadows {...common} position={[0, -0.001, 0]} scale={far} blur={6.6 / far} far={1.0} opacity={0.3} />
+      <ContactShadows {...common} position={[0, -0.0005, 0]} scale={near} blur={1.06 / near} far={0.12} opacity={0.45} />
+    </group>
+  )
+}
+
 // ---------- 장면 ----------
 
 export default function Fridge3D(props: Props) {
   const { shape, compartments, itemsByCompartment, selectedId, doorOpen, camera, cameraNonce, onSelect, onToggleDoor, onOpenItem, onEgg, egg, notes = [], onOpenNotes, photos = [], celebration } =
     props
   const H = shape.height / 1000
+  // 어두운 화면: 바탕은 bg 토큰을 따르고, 흰 냉장고가 눈부시지 않게 빛을 60% 로
+  useTheme()
+  const light = sceneLight()
   const banner = celebration && celebration.banner !== false ? celebration : null
   // 냉장고를 한 바퀴 돌리면 문 자석이 통통 (이스터에그)
   const [spins, setSpins] = useState(0)
+  const [moving] = useState(() => new Set<string>())
 
   const placed = compartments.filter((c) => c.layout)
   // 몸체 칸을 고르면 그 칸으로 다가간다. 큰 구역은 그림 자리 여러 개로 펼쳐져 있으니 모두 감싸는 상자로. 문 포켓은 문과 함께 움직여서 제외
@@ -1216,8 +1452,7 @@ export default function Fridge3D(props: Props) {
   const warningsBehind = (door: DoorSpec) => {
     const n = { expired: 0, urgent: 0 }
     for (const c of placed) {
-      if (!behindDoor(shape, door, c)) continue
-      for (const i of itemsByCompartment.get(c.id) ?? []) {
+      for (const i of itemsBehindDoor(shape, door, c, itemsByCompartment.get(c.id) ?? [])) {
         const lv = expiryLevel(i.expiry_date)
         if (lv === 'expired' || lv === 'urgent') n[lv]++
       }
@@ -1231,15 +1466,17 @@ export default function Fridge3D(props: Props) {
     <Canvas
       frameloop="demand"
       dpr={[1, 2]}
+      // 식품 색이 흐려지지 않는 톤 매핑(기본 ACES 는 채도를 뺀다)
+      gl={{ toneMapping: THREE.NeutralToneMapping }}
       camera={{ fov: 35, near: 0.05, far: 50, position: [0, 1, 4] }}
       onPointerMissed={(e) => e.type === 'click' && onSelect(null)}
     >
       <color attach="background" args={[token('bg')]} />
       {/* 팬트리는 냉장고보다 살짝 따뜻한 빛 */}
-      <hemisphereLight args={shape.wood ? ['#fff6ea', '#d9cbb6', 1.4] : ['#ffffff', '#cbd5e1', 1.4]} />
-      <directionalLight position={[2, 4, 5]} intensity={1.6} />
-      <directionalLight position={[-3, 2, 2]} intensity={0.5} />
-      {!shape.wood && <pointLight position={[0, (shape.height / 1000) * 0.9, 0]} intensity={0.6} distance={2} />}
+      <hemisphereLight args={shape.wood ? ['#fff6ea', '#d9cbb6', 1.4 * light] : ['#ffffff', '#d8d6d0', 1.25 * light]} />
+      <directionalLight position={[2, 4, 5]} intensity={1.35 * light} />
+      <directionalLight position={[-3, 2, 2]} intensity={0.5 * light} />
+      {!shape.wood && <pointLight position={[0, (shape.height / 1000) * 0.9, 0]} intensity={0.6 * light} distance={2} />}
       {/* 문 없는 팬트리는 '닫힘' 클로즈업 대상이 아니다 */}
       <CameraRig
         shape={shape}
@@ -1284,15 +1521,15 @@ export default function Fridge3D(props: Props) {
           onOpen={onOpenItem}
           notes={d === shape.doors[0] ? notes : undefined}
           photos={d === (shape.doors[1] ?? shape.doors[0]) ? photos : undefined}
-          drop={banner ? 0.035 : 0}
+          drop={banner ? 0.11 : 0}
           bannerH={banner ? ((shape.width / 1000) * 0.86 * 260) / 1040 : 0}
           dayMagnet={celebration?.magnet}
           bounce={spins}
           onOpenNotes={onOpenNotes}
+          moving={moving}
         />
       ))}
-      {/* 바닥: 배경과 같은 색, 냉장고 밑에만 옅은 그림자 */}
-      <ContactShadows position={[0, 0, 0]} scale={4} blur={2.4} far={1.2} opacity={0.28} frames={1} />
+      <FloorShadows shape={shape} moving={moving} />
     </Canvas>
   )
 }

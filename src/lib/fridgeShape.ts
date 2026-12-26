@@ -83,8 +83,8 @@ const SHAPES: Record<string, Omit<FridgeShape, 'width' | 'height' | 'depth' | 'e
   'samsung-rf85-4door': {
     size: [912, 1853, 930],
     doorDepth: 90,
-    body: '#2e3034',
-    door: { color: '#e6e6e2', metal: false, frame: '#2e3034' },
+    body: '#515251',
+    door: { color: '#e6e6e2', metal: false, frame: '#515251' },
     handle: 'groove-h',
     doors: [
       { id: 'top-left', label: '냉장실 왼쪽 문', rect: { x: 0, y: 0, w: 0.5, h: 0.55 }, hinge: 'left' },
@@ -193,6 +193,18 @@ export function behindDoor(shape: FridgeShape, door: DoorSpec, c: Compartment): 
 }
 
 /**
+ * 닫힌 문에 적을 '그 문 뒤의 식품'. 문 두 개에 걸친 선반은 그림에 놓인 순서(급한 것부터 왼쪽)대로
+ * 왼쪽 문·오른쪽 문에 나눠서, 문마다 적힌 수를 더하면 실제 개수가 된다(두 번 세지 않는다)
+ */
+export function itemsBehindDoor(shape: FridgeShape, door: DoorSpec, c: Compartment, items: Item[]): Item[] {
+  if (!behindDoor(shape, door, c)) return []
+  const sharing = shape.doors.filter((d) => behindDoor(shape, d, c)).sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y)
+  const k = sharing.findIndex((d) => d.id === door.id)
+  const n = sharing.length
+  return sortByUrgency(items).filter((_, i) => Math.floor((i * n) / items.length) === k)
+}
+
+/**
  * 문 포켓 칸의 '문 안에서의' 위치(문 rect 기준 0~1).
  * 템플릿의 포켓 layout 은 냉장고 전체 기준 좌표라서 문 rect 로 다시 나눈다.
  */
@@ -217,7 +229,7 @@ export function sortByUrgency(items: Item[]): Item[] {
 
 /**
  * three.js 는 CSS 클래스를 못 쓰니 디자인 토큰(index.css 의 --color-*)을 실제 색 값으로 읽는다.
- * 변수가 아직 없으면(테스트 등) 토큰 기본값을 쓴다.
+ * 아래 값은 밝은 화면 값(index.css @theme 와 같음, theme.test.ts 가 확인). 변수가 아직 없으면(테스트 등) 이 값을 쓴다.
  */
 const TOKEN_FALLBACK = {
   bg: '#f3f5f2',
@@ -247,6 +259,14 @@ export function token(name: Token): string {
   if (typeof document === 'undefined') return TOKEN_FALLBACK[name]
   const v = getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim()
   return v || TOKEN_FALLBACK[name]
+}
+
+/**
+ * 3D 냉장고 안의 '실물'(메모 종이, 현수막, 식품 배지, 선택 테두리) 색. 어두운 화면에서도 냉장고는 밝은 물건이라
+ * 밝은 화면 토큰 값을 그대로 쓴다. 화면 바탕처럼 앱 화면을 따라야 하는 것만 token() 을 쓴다.
+ */
+export function lightToken(name: Token): string {
+  return TOKEN_FALLBACK[name]
 }
 
 /** 기한 단계별 테두리 색 토큰. 여유·기한 없음은 테두리 없음 */

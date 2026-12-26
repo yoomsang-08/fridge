@@ -53,6 +53,12 @@ function lightTint(tint: string): string {
   return (Math.max(r, g, b) + Math.min(r, g, b)) / 2 >= 0.9 ? tint : FALLBACK.tint
 }
 
+/**
+ * 분류 타일 바탕. 밝은 화면에선 tint 그대로, 어두운 화면에선 sunken 에 tint 를 조금만 섞어(--tint-mix) 눈부시지 않게.
+ * style={{ backgroundColor: tintBg(cat.tint) }} 처럼 쓴다
+ */
+export const tintBg = (tint: string) => `color-mix(in srgb, ${tint} var(--tint-mix, 100%), var(--color-sunken))`
+
 export function setCategories(list: Category[]) {
   current =
     list.length > 0

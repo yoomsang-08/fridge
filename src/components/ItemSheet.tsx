@@ -7,7 +7,7 @@ import { Sheet } from './Sheet'
 import { cx } from '../lib/cx'
 import { SpaceIcon } from './SpaceIcon'
 import { Button, Chip, Field, IconButton, Segmented, TextInput } from './ui'
-import { autoDays, categoryOf, guessCategoryByName, CONTAINERS, daysLabel, guessContainer, UNITS, useCategories } from '../lib/categories'
+import { autoDays, categoryOf, guessCategoryByName, CONTAINERS, daysLabel, guessContainer, UNITS, useCategories, tintBg } from '../lib/categories'
 import { emojiOfItem } from '../lib/foodLook'
 import { addDays, addMonths, daysLeft, expiryLabel, expiryLevel, LEVEL_STYLE, LEVEL_TEXT } from '../lib/expiry'
 import {
@@ -441,7 +441,7 @@ export function ItemSheet({
                 >
                   <span aria-hidden>{c.emoji}</span> {c.label}
                   {!categoryTouched && c.id === category && category !== 'etc' && (
-                    <span className="rounded-md bg-white/20 px-1 text-[10px] font-bold">자동</span>
+                    <span className="rounded-md bg-on-ink/20 px-1 text-[10px] font-bold">자동</span>
                   )}
                 </Chip>
               ))}
@@ -744,7 +744,7 @@ function ItemSummary({
       <div className="flex items-center gap-3 rounded-2xl bg-bg p-3.5">
         <span
           className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl"
-          style={{ backgroundColor: cat.tint }}
+          style={{ backgroundColor: tintBg(cat.tint) }}
           aria-hidden
         >
           {emojiOfItem(item, cat.emoji)}

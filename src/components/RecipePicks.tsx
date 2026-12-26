@@ -145,7 +145,7 @@ export function RecipePicks({
               }}
             >
               <span className="min-w-0 truncate">{item.name}</span>
-              <span className={cx('shrink-0 text-[13px] font-bold', on ? 'text-white/80' : LEVEL_TEXT[expiryLevel(item.expiry_date)])}>
+              <span className={cx('shrink-0 text-[13px] font-bold', on ? 'text-on-ink/80' : LEVEL_TEXT[expiryLevel(item.expiry_date)])}>
                 {expiryLabel(item.expiry_date)}
               </span>
             </Chip>
@@ -287,7 +287,7 @@ export function RecipePicks({
                         onClick={() => toggleShop(s)}
                         className={cx(
                           'inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-bold transition active:brightness-95 sm:min-h-11',
-                          inList ? 'bg-accent text-white' : 'bg-accent-soft text-accent',
+                          inList ? 'bg-accent text-on-accent' : 'bg-accent-soft text-accent',
                         )}
                       >
                         <ShoppingCart size={14} strokeWidth={2.4} aria-hidden />

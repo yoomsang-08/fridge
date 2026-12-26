@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-import { categoryOf } from '../lib/categories'
+import { categoryOf, tintBg } from '../lib/categories'
 import { emojiOfItem } from '../lib/foodLook'
 import { daysLeft, expiryLevel, LEVEL_TEXT } from '../lib/expiry'
 import type { ItemAction } from '../lib/repo'
@@ -131,7 +131,7 @@ function FocusRow({
       <button onClick={() => onOpen(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
           className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[22px]"
-          style={{ backgroundColor: cat.tint }}
+          style={{ backgroundColor: tintBg(cat.tint) }}
           aria-hidden
         >
           {emojiOfItem(i, cat.emoji)}

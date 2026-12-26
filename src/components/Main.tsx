@@ -271,7 +271,7 @@ export function Main({ repo, household, smartthings, isLocal = false, onSignOut 
                   title={t.label}
                   aria-current={tab === t.id ? 'page' : undefined}
                   className={cx(
-                    'mx-1.5 -my-[5px] grid h-11 w-11 place-items-center rounded-full bg-accent-strong text-white shadow-card transition active:scale-95',
+                    'mx-1.5 -my-[5px] grid h-11 w-11 place-items-center rounded-full bg-accent-strong text-on-accent shadow-card transition active:scale-95',
                     tab === t.id && 'ring-2 ring-accent ring-offset-2 ring-offset-sunken',
                   )}
                 >
@@ -448,7 +448,7 @@ export function Main({ repo, household, smartthings, isLocal = false, onSignOut 
             onClick={() => setSheet({ mode: 'add' })}
             aria-label="식품 넣기"
             className={cx(
-              'fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 items-center justify-center gap-1.5 overflow-hidden bg-accent text-base font-bold whitespace-nowrap text-white shadow-float transition-all duration-200 active:scale-95 sm:right-[max(1.5rem,calc(50vw-22.5rem+1.5rem))] sm:bottom-8 lg:right-[max(2rem,calc((100vw-var(--spacing-rail)-70rem)/2+2rem))]',
+              'fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex h-14 items-center justify-center gap-1.5 overflow-hidden bg-accent text-base font-bold whitespace-nowrap text-on-accent shadow-float transition-all duration-200 active:scale-95 sm:right-[max(1.5rem,calc(50vw-22.5rem+1.5rem))] sm:bottom-8 lg:right-[max(2rem,calc((100vw-var(--spacing-rail)-70rem)/2+2rem))]',
               compactFab ? 'w-14 rounded-full' : 'w-[8.5rem] rounded-[1.25rem]',
             )}
           >
@@ -471,7 +471,7 @@ export function Main({ repo, household, smartthings, isLocal = false, onSignOut 
               >
                 <span
                   className={cx(
-                    'absolute -top-[30px] grid h-[58px] w-[58px] place-items-center rounded-full bg-accent-strong text-white shadow-float ring-[5px] ring-bg transition active:scale-95',
+                    'absolute -top-[30px] grid h-[58px] w-[58px] place-items-center rounded-full bg-accent-strong text-on-accent shadow-float ring-[5px] ring-bg transition active:scale-95',
                     tab === t.id && 'outline-2 outline-offset-[6px] outline-accent',
                   )}
                 >
@@ -648,7 +648,7 @@ function RailButton({
       >
         <span
           className={cx(
-            'grid h-11 w-11 place-items-center rounded-full bg-accent-strong text-white shadow-card',
+            'grid h-11 w-11 place-items-center rounded-full bg-accent-strong text-on-accent shadow-card',
             active && 'ring-2 ring-accent ring-offset-2 ring-offset-surface',
           )}
         >
@@ -683,7 +683,7 @@ function Badge({ count, className }: { count: number; className?: string }) {
   return (
     <span
       className={cx(
-        'tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-white',
+        'tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-on-accent',
         className,
       )}
     >

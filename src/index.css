@@ -28,6 +28,14 @@
   --color-soon: #a87a10;
   --color-soon-soft: #fbf3dc;
 
+  /* 진한 면 위 글자. on-accent 는 accent·accent-strong·urgent·expired 로 채운 면 위, on-ink 는 ink 로 채운 면(선택 칩·토스트) 위 */
+  --color-on-accent: #ffffff;
+  --color-on-ink: #ffffff;
+  /* sunken 위로 올라온 손잡이(세그먼트 선택). 밝을 땐 surface 와 같고, 어두울 땐 sunken 보다 밝게 */
+  --color-raised: #ffffff;
+  /* 두 모드 모두 어두운 색: 시트 뒤 막(/40), 카메라 같은 전체 화면 도구 바탕, 종이 위 체크 표시 */
+  --color-shade: #17201c;
+
   /* 냉장고 문 메모(포스트잇) 종이 색. 메모 종이에만 쓴다 */
   --color-note-yellow: #fff1b8;
   --color-note-pink: #fde0e3;
@@ -45,6 +53,81 @@
   --radius-card: 1.125rem;
   --shadow-card: 0 1px 2px rgb(23 32 28 / 0.04), 0 1px 1px rgb(23 32 28 / 0.03);
   --shadow-float: 0 12px 28px -10px rgb(30 107 82 / 0.55);
+}
+
+/*
+ * 어두운 화면(다크 모드). <html data-theme="dark"> 일 때 토큰마다 어두운 짝을 쓴다 (docs/design.md '어두운 화면').
+ * 값을 바꾸면 src/lib/theme.test.ts 가 짝이 빠졌는지·대비가 모자란지 확인한다.
+ */
+:root {
+  color-scheme: light;
+  /* 분류 tint 를 sunken 에 섞는 비율 (categories.ts tintBg). 밝을 땐 tint 그대로 */
+  --tint-mix: 100%;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --tint-mix: 16%;
+
+  --color-bg: #0f1412;
+  --color-surface: #1a201d;
+  --color-sunken: #262d29;
+  --color-ink: #e7ece8;
+  --color-muted: #9fa9a3;
+  --color-faint: #6f7a74;
+  --color-line: #2c3430;
+
+  --color-accent: #5bc096;
+  --color-accent-strong: #48a981;
+  --color-accent-soft: #1c3a2e;
+
+  --color-expired: #f08072;
+  --color-expired-soft: #3d211e;
+  --color-urgent: #ee9a5e;
+  --color-urgent-soft: #3a2818;
+  --color-soon: #d8b04e;
+  --color-soon-soft: #342c16;
+
+  --color-raised: #3a433e;
+  --color-on-accent: #0c1712;
+  --color-on-ink: #0f1412;
+  --color-shade: #050706;
+
+  /* 종이는 눈부시지 않게 10% 낮춘 밝기. 종이 위 글자는 아래 keep-light 로 밝은 값 */
+  --color-note-yellow: #e6d9a6;
+  --color-note-pink: #e4cacc;
+  --color-note-mint: #c6d9cd;
+  --color-note-sky: #c6d3dd;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-float: 0 12px 28px -10px rgb(0 0 0 / 0.75);
+}
+
+/*
+ * 밝은 섬(keep-light): 메모 종이, 폴라로이드, 로고처럼 '실물'은 어두운 화면에서도 밝은 물건 그대로 둔다.
+ * 안쪽 글자·자석 색은 밝은 화면 값으로 되돌리고, 흰 바탕(surface)만 살짝 낮춘다.
+ * 상속된 글자색은 바뀌지 않으니 섬 안의 글자에는 text-ink 처럼 색을 꼭 적는다(notePaper() 가 넣어 줌).
+ */
+:root[data-theme='dark'] .keep-light {
+  color-scheme: light;
+  --color-surface: #e6e8e6;
+  --color-sunken: #e8ece9;
+  --color-ink: #17201c;
+  --color-muted: #66726c;
+  --color-faint: #9aa59f;
+  --color-line: #e3e8e4;
+  --color-accent: #1e6b52;
+  --color-accent-strong: #175641;
+  --color-accent-soft: #e3f1ea;
+  --color-expired: #c8372d;
+  --color-expired-soft: #fbe9e7;
+  --color-urgent: #d2621b;
+  --color-urgent-soft: #fdf0e6;
+  --color-soon: #a87a10;
+  --color-soon-soft: #fbf3dc;
+  --color-on-accent: #ffffff;
+  --color-on-ink: #ffffff;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 html,

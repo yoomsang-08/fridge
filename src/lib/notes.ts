@@ -8,7 +8,9 @@ export const NOTE_COLORS: { id: NoteColor; label: string; paper: string }[] = [
   { id: 'sky', label: '하늘', paper: 'bg-note-sky' },
 ]
 
-export const notePaper = (color: NoteColor) => NOTE_COLORS.find((c) => c.id === color)?.paper ?? 'bg-note-yellow'
+/** 메모 종이: 종이색 + 밝은 섬(어두운 화면에서도 종이 위 글자·자석은 밝은 화면 값) + 먹색 글자 */
+export const notePaper = (color: NoteColor) =>
+  `keep-light text-ink ${NOTE_COLORS.find((c) => c.id === color)?.paper ?? 'bg-note-yellow'}`
 
 /** 한 사람이 기기를 여러 개 쓰면 기기마다 계정이 달라서, 이름이 같아도 내 메모로 본다 */
 export function isMine(note: Pick<Note, 'author_id' | 'author_name'>, me: Me): boolean {

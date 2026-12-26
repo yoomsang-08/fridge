@@ -84,7 +84,7 @@ export function BarcodeScanner({ onDetected, onClose }: Props) {
   const typedCode = normalizeBarcode(typed)
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-ink text-white" role="dialog" aria-modal="true" aria-label="바코드 찍기">
+    <div className="fixed inset-0 z-50 flex flex-col bg-shade text-white" role="dialog" aria-modal="true" aria-label="바코드 찍기">
       <div className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <IconButton className="text-white active:bg-white/10" onClick={onClose} aria-label="닫기">
           <X size={22} strokeWidth={2.4} />
@@ -94,7 +94,7 @@ export function BarcodeScanner({ onDetected, onClose }: Props) {
       <div className="relative flex-1 overflow-hidden">
         <video ref={videoRef} className="h-full w-full object-cover" playsInline muted autoPlay />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className={`h-32 w-4/5 max-w-sm rounded-2xl border-[3px] transition-colors ${hit ? 'border-accent' : 'border-white/90'} shadow-[0_0_0_9999px_color-mix(in_srgb,var(--color-ink)_55%,transparent)]`} />
+          <div className={`h-32 w-4/5 max-w-sm rounded-2xl border-[3px] transition-colors ${hit ? 'border-accent' : 'border-white/90'} shadow-[0_0_0_9999px_color-mix(in_srgb,var(--color-shade)_55%,transparent)]`} />
         </div>
         <p className="absolute inset-x-0 bottom-4 px-6 text-center text-sm font-semibold">{status}</p>
       </div>

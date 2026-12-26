@@ -11,6 +11,7 @@ import { MealSlotSettings } from './MealSlotSettings'
 import { RecipeReactionList } from './RecipeReactionList'
 import { MemberDevices } from './MemberDevices'
 import { RecentlyDone } from './RecentlyDone'
+import { ThemeSettings } from './ThemeSettings'
 import { PushSettings } from './PushSettings'
 import { cx } from '../lib/cx'
 import { Button, Card, IconButton, Switch } from './ui'
@@ -94,6 +95,10 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
       </Card>
 
       <LargeTextCard />
+
+      <ThemeSettings />
+
+      <RecentlyDone history={history} onRestore={(id) => run(() => repo.restoreItem(id))} />
 
       {!isLocal && <PushSettings householdId={household.id} />}
 
@@ -257,8 +262,6 @@ export function Settings({ repo, household, fridges, compartments, me, members, 
       </Card>
 
       {!isLocal && <BackupSettings householdId={household.id} />}
-
-      <RecentlyDone history={history} onRestore={(id) => run(() => repo.restoreItem(id))} />
 
       {isLocal ? (
         <p className="px-1 text-sm text-muted">
