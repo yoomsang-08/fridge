@@ -5,11 +5,17 @@ import { lookOfName } from './foodLook'
  * 3D 모델(GLB) 고르기. three 를 쓰지 않아 어디서든 불러도 된다.
  * - 용기 모델(`container3d/<모양>.glb`): 몸통·띠 색만 바꿔 끼우는 틀. 모양(Shape3D)마다 하나, 병은 이름으로 세 갈래.
  * - 식품 모델(`food3d/<이름>.glb`): 색까지 정해진 완성품. 이름으로 알아본 식품이고 용기를 따로 안 골랐을 때만 쓴다.
- * 모델이 없는 식품(귤·키위·고구마·딸기·쌈채소 등)은 지금까지의 도형 그대로 그린다.
+ * 납품 파일이 없는 딸기·귤·키위·고구마·쌈채소는 코드로 빚고, 그 밖에 모델이 없는 식품은 기본 도형으로 그린다.
  */
 
 export type ContainerModel = Exclude<Shape3D, 'loose' | 'egg'> | 'egg-tray' | 'oil-bottle' | 'sauce-bottle' | 'wine-bottle'
+/** 납품 파일 없이 코드로 빚는 식품 (foodBuild.ts) */
+export const BUILT_FOODS = ['strawberry', 'tangerine', 'kiwi', 'sweet-potato', 'lettuce'] as const
+export type BuiltFood = (typeof BUILT_FOODS)[number]
+export const isBuiltFood = (name: string): name is BuiltFood => (BUILT_FOODS as readonly string[]).includes(name)
+
 export type FoodModel =
+  | BuiltFood
   | 'apple' | 'avocado' | 'carrot' | 'chicken' | 'egg' | 'fish' | 'kimchi'
   | 'milk' | 'onion' | 'pork' | 'potato' | 'tofu' | 'tomato'
   | 'banana' | 'broccoli' | 'corn' | 'cucumber' | 'garlic' | 'grape' | 'green-onion'
@@ -38,6 +44,8 @@ export const MODEL_HEIGHT: Record<ContainerModel | FoodModel, number> = {
   pineapple: 0.609, pizza: 0.167, radish: 0.609, 'rice-cake': 0.242,
   sausage: 0.328, seaweed: 0.278, shellfish: 0.251, shrimp: 0.241,
   squid: 0.253,
+  // 코드로 빚은 것(foodBuild.ts)
+  strawberry: 0.477, tangerine: 0.4, kiwi: 0.406, 'sweet-potato': 0.254, lettuce: 0.35,
 }
 
 /**
@@ -47,6 +55,7 @@ export const MODEL_HEIGHT: Record<ContainerModel | FoodModel, number> = {
 export const MODEL_SCALE: Partial<Record<FoodModel, number>> = {
   banana: 0.489, broccoli: 0.508, corn: 0.646, cucumber: 0.491, garlic: 0.795, grape: 0.471, 'green-onion': 0.456,
   kabocha: 0.715, lemon: 0.63, mushroom: 0.738, pear: 0.518, pepper: 0.616, watermelon: 0.667,
+  strawberry: 0.9, lettuce: 0.95,
 }
 
 /** 이름 → 식품 모델. 가공품(사과주스·딸기잼·토마토케첩…)이 원재료로 오인되지 않게 foodLook 이 알아본 모양과 함께 본다 */
@@ -74,6 +83,11 @@ const FOOD_RULES: [RegExp, FoodModel, (look: NonNullable<ReturnType<typeof lookO
   [/^(나주|신고|황금)?배$/, 'pear', (l) => l.variant === 'apple'],
   [/버섯/, 'mushroom', () => true],
   [/옥수수/, 'corn', () => true],
+  [/딸기/, 'strawberry', (l) => l.variant === 'apple'],
+  [/귤|오렌지|한라봉|천혜향/, 'tangerine', (l) => l.variant === 'apple'],
+  [/키위/, 'kiwi', (l) => l.variant === 'apple'],
+  [/고구마/, 'sweet-potato', (l) => l.variant === 'potato'],
+  [/^(?!.*(장아찌|무침|나물|통조림)).*(상추|깻잎|시금치|청경채|쌈채소|모둠쌈|^쌈$)/, 'lettuce', () => true],
   [/당근/, 'carrot', (l) => l.variant === 'carrot'],
   [/감자/, 'potato', (l) => l.variant === 'potato'],
   [/양파/, 'onion', (l) => l.variant === 'apple'],
@@ -116,8 +130,6 @@ const FOOD_RULES: [RegExp, FoodModel, (look: NonNullable<ReturnType<typeof lookO
 export function foodModelOfName(name: string): FoodModel | null {
   const look = lookOfName(name)
   if (!look) return null
-  // 고구마는 감자와 모양이 달라 원래 도형을 쓴다
-  if (/고구마/.test(name)) return null
   return FOOD_RULES.find(([re, , ok]) => re.test(name) && ok(look))?.[1] ?? null
 }
 
