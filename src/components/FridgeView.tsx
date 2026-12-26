@@ -241,13 +241,13 @@ export function FridgeView({
               </IconButton>
             ) : (
               anyOpen && (
-                <IconButton
+                <button
                   onClick={() => setSide((v) => !v)}
-                  aria-label={side ? '정면으로 보기' : '옆에서 보기'}
-                  className="bg-surface/80"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface/80 px-3 text-sm font-bold text-ink transition active:brightness-95"
                 >
-                  {side ? <Square size={20} /> : <PanelRight size={20} />}
-                </IconButton>
+                  {side ? <Square size={18} /> : <PanelRight size={18} />}
+                  {side ? '정면으로' : '옆에서'}
+                </button>
               )
             )}
             {!noDoors && (
