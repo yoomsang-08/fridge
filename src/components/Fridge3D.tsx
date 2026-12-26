@@ -35,6 +35,7 @@ import type { Compartment, FridgePhoto, Item, Note } from '../lib/types'
 export type CameraPreset = 'front' | 'left' | 'right' | 'top'
 
 interface Props {
+  fridgeId: string
   shape: FridgeShape
   compartments: Compartment[]
   itemsByCompartment: Map<string, Item[]>
@@ -1246,6 +1247,7 @@ function fitView(shape: FridgeShape, dir: THREE.Vector3, fovY: number, aspect: n
 }
 
 function CameraRig({
+  fridgeId,
   shape,
   preset,
   nonce,
@@ -1253,6 +1255,7 @@ function CameraRig({
   focus,
   onSpin,
 }: {
+  fridgeId: string
   shape: FridgeShape
   preset: CameraPreset
   nonce: number
@@ -1274,16 +1277,37 @@ function CameraRig({
   // 문이 한쪽으로만 열리면(쿠쿠) 열린 문까지 화면 가운데 오도록 그쪽으로 조금 옮긴다
   const hinges = new Set(shape.doors.map((d) => d.hinge))
   const shiftX = hinges.size === 1 ? (hinges.has('right') ? 0.4 : -0.4) * W : 0
-  // 문이 모두 닫힌 정면은 메모가 주인공: 냉장고가 화면 폭의 85%를 차지하게 당기고, 메모가 붙은 위쪽을 가운데로
-  // (세로 화면은 위아래가 조금 잘려도 폭을 채우고, 가로 화면은 냉장고 전체 높이를 맞춘다)
   const closeUp = closed && preset === 'front'
-  const portrait = size.width < size.height
-  const center = useMemo(
-    () => new THREE.Vector3(closeUp ? 0 : shiftX, closeUp && portrait ? H * 0.62 : H / 2, 0),
-    [H, shiftX, closeUp, portrait],
-  )
+  const center = useMemo(() => new THREE.Vector3(closeUp ? 0 : shiftX, H / 2, 0), [H, shiftX, closeUp])
+
+  // 손으로 돌린 시점은 손을 뗀 자리에 둔다. 새로 고침·문 여닫기·화면 크기 변화로는 되돌리지 않고,
+  // 각도 버튼·냉장고 바꾸기·칸 고르기처럼 직접 시킨 때만 옮긴다
+  const held = useRef(false)
+  const byHand = useRef(false)
+  const asked = useRef({ view: '', focus: '' })
+  // 칸으로 다가가기 직전에 손으로 맞춰 둔 시점. 칸에서 나오면 여기로 돌아온다
+  const before = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null)
+  const view = `${fridgeId}|${preset}|${nonce}`
+  const focusKey = fx0 === undefined ? '' : `${fx0}|${fy0}|${fw0}|${fh0}`
 
   useEffect(() => {
+    const was = asked.current
+    asked.current = { view, focus: focusKey }
+    if (was.view !== view) before.current = null
+    else if (was.focus === focusKey) {
+      if (byHand.current) return
+    } else if (!was.focus) {
+      const c = controls.current
+      before.current = byHand.current && c ? { position: camera.position.clone(), target: c.target.clone() } : null
+    } else if (!focusKey && before.current) {
+      goal.current = before.current.position
+      goalTarget.current = before.current.target
+      before.current = null
+      byHand.current = true
+      invalidate()
+      return
+    }
+    byHand.current = false
     const cam = camera as THREE.PerspectiveCamera
     const aspect = size.width / size.height
     const fov = (cam.fov * Math.PI) / 180
@@ -1312,16 +1336,19 @@ function CameraRig({
     const spanW = open ? 1.2 : 1.3
     const fitW = (W * spanW) / 2 / Math.tan(fov / 2) / aspect
     const fitClosed = W / 0.85 / 2 / Math.tan(fov / 2) / aspect
-    const dist = closeUp
-      ? (portrait ? fitClosed : Math.max(fitClosed, fitH)) + shape.depth / 2000
-      : Math.max(fitH, fitW) + shape.depth / 1000
+    // 닫힌 정면은 냉장고 전체가 위아래 여유를 두고 들어오게
+    const dist = closeUp ? Math.max(fitClosed, fitH * 1.08) + shape.depth / 2000 : Math.max(fitH, fitW) + shape.depth / 1000
     const target = center.clone()
-    // 세로 화면 클로즈업은 아래가 잘리는 대신 냉장고 윗변(가랜드·'지남' 표시)이 꼭 보이게
-    if (closeUp && portrait) target.y = Math.max(H / 2, H * 1.025 - (dist - shape.depth / 2000) * Math.tan(fov / 2))
     goal.current = new THREE.Vector3(0, 0.12, 1).normalize().multiplyScalar(dist).add(target)
     goalTarget.current = target
+    // 처음 열 때는 날아오지 않고 바로 제자리에서
+    if (!was.view) {
+      camera.position.copy(goal.current)
+      controls.current?.target.copy(target)
+      controls.current?.update()
+    }
     invalidate()
-  }, [preset, nonce, shape, camera, size, H, W, center, closeUp, portrait, fx0, fy0, fw0, fh0, invalidate])
+  }, [view, focusKey, preset, shape, camera, size, H, W, center, closeUp, fx0, fy0, fw0, fh0, invalidate])
 
   useFrame((state, dt) => {
     if (!goal.current) return
@@ -1329,7 +1356,11 @@ function CameraRig({
     camera.position.lerp(goal.current, k)
     // 바라보는 곳도 같이 옮겨야 칸으로 다가갈 때 화면이 튀지 않는다
     if (goalTarget.current) controls.current?.target.lerp(goalTarget.current, k)
+    // 저절로 움직인 것은 손이 닿아 있어도 손으로 돌린 것으로 치지 않는다
+    const h = held.current
+    held.current = false
     controls.current?.update()
+    held.current = h
     if (camera.position.distanceTo(goal.current) < 0.002) {
       if (goalTarget.current) controls.current?.target.copy(goalTarget.current)
       goal.current = null
@@ -1340,6 +1371,12 @@ function CameraRig({
   // 손으로 돌린 각도를 모아 한 바퀴(360°)가 되면 알린다. 2초 쉬면 처음부터
   const spin = useRef({ sum: 0, last: 0, at: 0 })
   const onChange = () => {
+    // 손이 움직였으면 가던 길을 멈추고 손을 따른다(누르기만 한 건 change 가 오지 않는다)
+    if (held.current) {
+      byHand.current = true
+      goal.current = null
+      goalTarget.current = null
+    }
     const c = controls.current
     if (!c || !onSpin) return
     const a = c.getAzimuthalAngle()
@@ -1364,12 +1401,13 @@ function CameraRig({
     <OrbitControls
       ref={controls}
       onChange={onChange}
+      onStart={() => (held.current = true)}
+      onEnd={() => (held.current = false)}
       makeDefault
       enableDamping={false}
       minDistance={0.25}
       maxDistance={8}
       maxPolarAngle={Math.PI * 0.58}
-      target={center}
     />
   )
 }
@@ -1417,7 +1455,7 @@ function FloorShadows({ shape, moving }: { shape: FridgeShape; moving: Set<strin
 // ---------- 장면 ----------
 
 export default function Fridge3D(props: Props) {
-  const { shape, compartments, itemsByCompartment, selectedId, doorOpen, camera, cameraNonce, onSelect, onToggleDoor, onOpenItem, onEgg, egg, notes = [], onOpenNotes, photos = [], celebration } =
+  const { fridgeId, shape, compartments, itemsByCompartment, selectedId, doorOpen, camera, cameraNonce, onSelect, onToggleDoor, onOpenItem, onEgg, egg, notes = [], onOpenNotes, photos = [], celebration } =
     props
   const H = shape.height / 1000
   // 어두운 화면: 바탕은 bg 토큰을 따르고, 흰 냉장고가 눈부시지 않게 빛을 60% 로
@@ -1479,6 +1517,7 @@ export default function Fridge3D(props: Props) {
       {!shape.wood && <pointLight position={[0, (shape.height / 1000) * 0.9, 0]} intensity={0.6 * light} distance={2} />}
       {/* 문 없는 팬트리는 '닫힘' 클로즈업 대상이 아니다 */}
       <CameraRig
+        fridgeId={fridgeId}
         shape={shape}
         preset={camera}
         nonce={cameraNonce}
