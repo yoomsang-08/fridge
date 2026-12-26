@@ -32,7 +32,7 @@ const MEAT: Finish = { r: 0.38, spot: ['#f3c3b4', 0.35, 7, 0.3] }
 
 /** 모형 → 부위(재질 이름, 뒤 번호는 뗀다) → 마감. '*' 는 나머지 부위 */
 const FINISH: Partial<Record<FoodModel, Record<string, Finish>>> = {
-  apple: { fruit: { c: '#c9242a', r: 0.24, top: ['#e2a83e', 0.7, 0.84], bot: ['#dd8a3a', 0.4, 0.16], streak: ['#e58a3c', 0.24, 22], spot: ['#f3d9a0', 0.4, 30, 0.12] }, stem: { r: 0.8 } },
+  apple: { fruit: { c: '#d43a3a', r: 0.24, top: ['#e2a83e', 0.7, 0.84], bot: ['#dd8a3a', 0.4, 0.16], streak: ['#e58a3c', 0.24, 22], spot: ['#f3d9a0', 0.4, 30, 0.12] }, stem: { r: 0.8 } },
   avocado: { skin: { c: '#66803a', r: 0.55, top: ['#8ba64e', 0.5, 0.6], spot: ['#8da65a', 0.5, 22, 0.25] } },
   tomato: { fruit: { c: '#d8301f', r: 0.2, top: ['#ee7a35', 0.55, 0.72] } },
   carrot: { carrot: { c: '#ee7a1c', r: 0.6, top: ['#d9621a', 0.35, 0.7], streak: ['#c9580f', 0.35, 5] } },
@@ -47,7 +47,7 @@ const FINISH: Partial<Record<FoodModel, Record<string, Finish>>> = {
   banana: { '#f2d24b': { c: '#f2ce3c', r: 0.42, top: ['#b7bd4a', 0.6, 0.82], bot: ['#a9b04a', 0.45, 0.12], spot: ['#7a5324', 0.6, 14, 0.1] }, '#1e6b52': { c: '#7a6a34', r: 0.7 } },
   broccoli: { '#4d8f45': { c: '#3f8a3c', r: 0.85, top: ['#6db454', 0.5, 0.5], spot: ['#255f2a', 0.6, 24, 0.38] }, '#1e6b52': { c: '#9cc46e', r: 0.6 } },
   corn: { '#f2c63a': { c: '#f3bf2b', r: 0.3, top: ['#f8dc75', 0.5, 0.7], spot: ['#d99a14', 0.35, 16, 0.3] }, '#1e6b52': { c: '#6ea64a', r: 0.65, streak: ['#a5c96f', 0.5, 18] } },
-  cucumber: { '#4f9440': { c: '#3f8436', r: 0.32, streak: ['#8dba5a', 0.55, 14, 'x'], spot: ['#22561f', 0.45, 18, 0.2] }, '#1e6b52': { c: '#7fa04a', r: 0.6 } },
+  cucumber: { '#4f9440': { c: '#569a48', r: 0.32, streak: ['#8dba5a', 0.55, 14, 'x'], spot: ['#33702c', 0.4, 18, 0.2] }, '#1e6b52': { c: '#7fa04a', r: 0.6 } },
   garlic: { '*': { c: '#f0e7d6', r: 0.5, streak: ['#c9a9b4', 0.45, 14], bot: ['#d2bd98', 0.5, 0.16] } },
   grape: { '#6b4aa0': { c: '#5a3a92', r: 0.26, top: ['#8a6cc0', 0.35, 0.6], spot: ['#b7a6dc', 0.3, 9, 0.3] }, '#1e6b52': { c: '#4f8a3c', r: 0.6 } },
   'green-onion': { '#eee8d5': { r: 0.45, top: ['#a8cf7a', 0.8, 0.5], bot: ['#d9c9a0', 0.5, 0.1] }, '#1e6b52': { c: '#3f9148', r: 0.5, bot: ['#a8cf7a', 0.8, 0.3], streak: ['#6cb45a', 0.35, 16] } },
@@ -55,7 +55,7 @@ const FINISH: Partial<Record<FoodModel, Record<string, Finish>>> = {
   lemon: { '*': { c: '#f2cf22', r: 0.38, spot: ['#d3a70f', 0.4, 26, 0.28], top: ['#d5cf3a', 0.4, 0.85] } },
   mushroom: { '#b9a58f': { c: '#a5805c', r: 0.7, top: ['#8a6444', 0.5, 0.5], spot: ['#d9c2a4', 0.5, 12, 0.22] }, '#efe6d2': { r: 0.75, streak: ['#d0bf9c', 0.4, 20] } },
   pear: { '*': { c: '#d2b04e', r: 0.55, top: ['#b98f3a', 0.4, 0.75], spot: ['#8f6c28', 0.5, 26, 0.18] }, '#1e6b52': { c: '#6b4a2c', r: 0.8 } },
-  pepper: { '#4fa04a': { c: '#3c9a3c', r: 0.18, top: ['#2a7a30', 0.4, 0.75], bot: ['#6ab84c', 0.4, 0.3] }, '#1e6b52': { c: '#4c8038', r: 0.6 } },
+  pepper: { '#4fa04a': { c: '#55aa4e', r: 0.18, top: ['#3a8c3e', 0.4, 0.75], bot: ['#6ab84c', 0.4, 0.3] }, '#1e6b52': { c: '#4c8038', r: 0.6 } },
   watermelon: { '#4f9a4a': { c: '#58a548', r: 0.3, streak: ['#174a2a', 0.85, 17, 'x'], round: false }, '#1e6b52': { c: '#1d5a34', r: 0.3 } },
   asparagus: { stalk: { r: 0.5, bot: ['#d9dcae', 0.8, 0.28], spot: ['#4c7a3a', 0.4, 16, 0.15] }, tip: { c: '#4b7d4a', r: 0.6, top: ['#7a6a86', 0.4, 0.6] } },
   'bean-sprout': { shoot: { r: 0.3, bot: ['#d9c08a', 0.45, 0.2] }, seed: { c: '#ecc53c', r: 0.4 } },

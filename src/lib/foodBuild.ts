@@ -198,33 +198,36 @@ function sweetPotato() {
 }
 
 function lettuce() {
-  // 물결 진 잎을 바깥은 눕히고 안은 세워 겹친다. 밑동은 희고 끝으로 갈수록 초록
+  // 둥근 잎을 바깥은 눕히고 안은 세워 겹친다. 가장자리만 완만하게 물결지고, 밑동은 희고 끝으로 갈수록 초록
   const geos: THREE.BufferGeometry[] = []
   const stem = new THREE.Color('#eef3cf')
-  const midC = new THREE.Color('#a5d063')
+  const midC = new THREE.Color('#b2d873')
   const layers: [n: number, len: number, wide: number, lift: number, edge: string][] = [
-    [6, 0.42, 0.4, 0.85, '#4f9a3a'],
-    [6, 0.43, 0.34, 1.12, '#68b045'],
-    [5, 0.41, 0.26, 1.36, '#8cc557'],
+    [6, 0.41, 0.4, 0.84, '#5fa845'],
+    [6, 0.42, 0.36, 1.12, '#79bb50'],
+    [5, 0.4, 0.3, 1.38, '#a3d36c'],
   ]
   layers.forEach(([n, len, wide, lift, edge], li) => {
     const end = new THREE.Color(edge)
     for (let i = 0; i < n; i++) {
-      const g = new THREE.PlaneGeometry(1, 1, 14, 16)
+      const g = new THREE.PlaneGeometry(1, 1, 18, 16)
       const p = g.attributes.position
       const col = new Float32Array(p.count * 3)
       const turn = ((i + li * 0.5) / n) * Math.PI * 2 + li * 0.3
       for (let k = 0; k < p.count; k++) {
-        const u = p.getX(k) + 0.5
+        // 끝으로 갈수록 촘촘히 나눠 잎끝이 반원으로 닫힌다
+        const u = Math.sin(((p.getX(k) + 0.5) * Math.PI) / 2)
         const v = p.getY(k) * 2
-        const w = (0.2 + 0.8 * THREE.MathUtils.smoothstep(u, 0, 0.6)) * wide * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.max(0, u - 0.55) / 0.46, 2.6)))
-        const rim = Math.max(Math.pow(Math.abs(v), 3), Math.pow(u, 5))
-        const wave = 0.026 * rim * Math.sin(v * 6 + u * 16 + i * 1.7 + li)
-        // 안쪽으로 오목하게 감싸고 끝은 바깥으로 살짝 젖힌다
-        const cup = v * v * w * 0.32
-        const ang = lift - 0.38 * u * u
+        const w = (0.22 + 0.78 * THREE.MathUtils.smoothstep(u, 0, 0.55)) * wide * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, u - 0.45) / 0.55, 2)))
+        const y = (v * w) / 2
+        // 물결은 잎 가장자리를 따라 도는 각도로 잡아야 끝에서 주름이 뭉치지 않는다
+        const rim = Math.max(v * v * v * v, Math.pow(u, 6))
+        const wave = 0.014 * rim * Math.sin(Math.atan2(y, (u - 0.5) * len) * 5 + i * 1.7 + li)
+        // 안쪽으로 오목하게 감싸고 끝은 바깥으로 둥글게 말린다
+        const cup = v * v * w * 0.3
+        const ang = lift - 0.3 * u * u
         const r = u * len
-        p.setXYZ(k, Math.cos(ang) * r + 0.02 - (cup + wave) * Math.sin(ang), Math.sin(ang) * r + (cup + wave) * Math.cos(ang), (v * w) / 2)
+        p.setXYZ(k, Math.cos(ang) * r + 0.02 - (cup + wave) * Math.sin(ang), Math.sin(ang) * r + (cup + wave) * Math.cos(ang), y)
         const rib = Math.exp(-Math.pow(v / (0.13 * (1.15 - u)), 2)) * (1 - u * 0.8)
         const c = midC.clone().lerp(end, THREE.MathUtils.smoothstep(u, 0.25, 0.95)).lerp(stem, Math.max(rib * 0.85, 1 - THREE.MathUtils.smoothstep(u, 0.05, 0.4)))
         col.set([c.r, c.g, c.b], k * 3)
