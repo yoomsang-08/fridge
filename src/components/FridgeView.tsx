@@ -280,6 +280,7 @@ export function FridgeView({
             >
               <Suspense fallback={<div className="grid h-full place-items-center text-muted">불러오는 중…</div>}>
                 <Fridge3D
+                  fridgeId={fridge.id}
                   shape={shape}
                   compartments={drawn.compartments}
                   itemsByCompartment={drawn.itemsByCompartment}
