@@ -2,7 +2,9 @@ import { Suspense, useEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { LookVariant } from '../lib/foodLook'
-import { MODEL_SCALE, type ModelKey } from '../lib/model3d'
+import { buildFood } from '../lib/foodBuild'
+import { finishFood } from '../lib/foodFinish'
+import { isBuiltFood, MODEL_SCALE, type FoodModel, type ModelKey } from '../lib/model3d'
 
 const CONTAINER_URL = import.meta.glob<string>('../assets/container3d/*.glb', { query: '?url', import: 'default', eager: true })
 const FOOD_URL = import.meta.glob<string>('../assets/food3d/*.glb', { query: '?url', import: 'default', eager: true })
@@ -10,10 +12,11 @@ const FOOD_URL = import.meta.glob<string>('../assets/food3d/*.glb', { query: '?u
 // 장면이 열릴 때 모델을 미리 받아 둔다(식품이 늘 때마다 깜빡이지 않게). 모델 하나가 늦어도 그 자리만 비운다
 Object.values({ ...CONTAINER_URL, ...FOOD_URL }).forEach((u) => useGLTF.preload(u, false, false))
 
-/** 모델 노드(메시) 이름: body 는 몸통 색, band 는 띠 색, 나머지(cap·fixed)는 모델에 정해진 색 그대로 */
-function GlbModel({ model, s, color, band }: { model: ModelKey; s: number; color: string; band?: string }) {
-  const url = (model.kind === 'container' ? CONTAINER_URL : FOOD_URL)[`../assets/${model.kind === 'container' ? 'container3d' : 'food3d'}/${model.name}.glb`]
-  const { scene } = useGLTF(url, false, false)
+const sizeOf = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3())
+
+/** 용기 모델. 노드 재질 이름: tint_body 는 몸통 색, tint_band 는 띠 색, 나머지는 모델에 정해진 색 그대로 */
+function ContainerModel({ name, s, color, band }: { name: string; s: number; color: string; band?: string }) {
+  const { scene } = useGLTF(CONTAINER_URL[`../assets/container3d/${name}.glb`], false, false)
   const root = useMemo(() => {
     const c = scene.clone(true)
     const hide: THREE.Object3D[] = []
@@ -32,11 +35,27 @@ function GlbModel({ model, s, color, band }: { model: ModelKey; s: number; color
     return c
   }, [scene, color, band])
   useEffect(() => () => root.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose()), [root])
-  const foot = useMemo(() => new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()), [scene])
-  const k = s * (model.kind === 'food' ? (MODEL_SCALE[model.name] ?? 1) : 1)
+  const foot = useMemo(() => sizeOf(scene), [scene])
+  return <Placed root={root} foot={foot} k={s} />
+}
+
+/** 식품 모델: 납품 파일이나 코드로 빚은 모형에 표면 마감을 입힌다. 모양·재질은 같은 식품끼리 함께 쓴다 */
+function FoodGlb({ name, s }: { name: FoodModel; s: number }) {
+  const { scene } = useGLTF(FOOD_URL[`../assets/food3d/${name}.glb`], false, false)
+  return <FoodMesh name={name} scene={scene} s={s} />
+}
+
+function FoodMesh({ name, scene, s }: { name: FoodModel; scene: THREE.Object3D; s: number }) {
+  const root = useMemo(() => finishFood(name, scene).clone(true), [name, scene])
+  const foot = useMemo(() => sizeOf(scene), [scene])
+  return <Placed root={root} foot={foot} k={s * (MODEL_SCALE[name] ?? 1)} />
+}
+
+function Placed({ root, foot, k }: { root: THREE.Object3D; foot: THREE.Vector3; k: number }) {
   return (
     <>
-      <primitive object={root} scale={k} />
+      {/* 함께 쓰는 모양·재질이라 자리에서 치워도 버리지 않는다 */}
+      <primitive object={root} scale={k} dispose={null} />
       <SoftShadow w={foot.x * k} d={foot.z * k} />
     </>
   )
@@ -148,10 +167,16 @@ export function Container3D({ s, color, variant, band, model }: { s: number; col
   if (model)
     return (
       <Suspense fallback={null}>
-        <GlbModel model={model} s={s} color={color} band={band} />
+        {model.kind === 'container' ? (
+          <ContainerModel name={model.name} s={s} color={color} band={band} />
+        ) : isBuiltFood(model.name) ? (
+          <FoodMesh name={model.name} scene={buildFood(model.name)} s={s} />
+        ) : (
+          <FoodGlb name={model.name} s={s} />
+        )}
       </Suspense>
     )
-  // 모델이 없는 낱개 채소·과일(귤·키위·고구마·딸기·쌈채소 등)은 지금까지의 도형 그대로
+  // 모델이 없는 낱개 채소·과일은 기본 도형으로
   return (
     <>
       {variant && variant !== 'label' ? (
