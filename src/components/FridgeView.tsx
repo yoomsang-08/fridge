@@ -1,5 +1,5 @@
 import { DoorClosed, DoorOpen, PanelRight, Rotate3d, Square, ZoomOut } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { expiryLevel, LEVEL_DOT } from '../lib/expiry'
 import {
   expandSlots,
@@ -167,16 +167,38 @@ export function FridgeView({
     seeHint()
     setDoorOpen((s) => ({ ...s, [id]: !(s[id] ?? false) }))
   }
+  // 폰에서 3D 그림이 시작하는 자리. 위의 상태 카드나 글자 크기에 따라 달라져서 잰다
+  const stage = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = stage.current
+    if (!el) return
+    const measure = () => el.style.setProperty('--stage-top', `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(document.body)
+    return () => ro.disconnect()
+  }, [mode])
   const nextCamera = () => {
     setCamera((c) => CAMERA_ORDER[(CAMERA_ORDER.indexOf(c) + 1) % CAMERA_ORDER.length])
     setCameraNonce((n) => n + 1)
   }
 
+  const modeSwitch = webgl && (
+    <Segmented
+      value={mode}
+      options={[
+        ['3d', '3D'],
+        ['flat', '평면'],
+      ]}
+      onChange={changeMode}
+    />
+  )
+
   return (
     // 1024px~: 왼쪽 그림(남은 폭), 오른쪽 360px 에 상태와 식품 목록. 그 밑은 한 열(order 로 폰 순서 유지)
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start lg:gap-x-8">
       <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
-        {/* 폰은 공간 칩 줄 아래에 3D·평면, sm 이상은 한 줄 양 끝 */}
+        {/* 3D·평면은 sm 이상이면 칩 줄 오른쪽 끝, 폰은 그림 카드 왼쪽 위(그림이 하단 메뉴 위에 다 들어오게 한 줄 아낀다) */}
         <div className="order-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {fridges.length > 1 && (
             <div className="-mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -197,18 +219,8 @@ export function FridgeView({
             </div>
           )}
 
-          <div className="flex shrink-0 items-center gap-2">
-            {webgl && (
-              <Segmented
-                className="ml-auto"
-                value={mode}
-                options={[
-                  ['3d', '3D'],
-                  ['flat', '평면'],
-                ]}
-                onChange={changeMode}
-              />
-            )}
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+            {modeSwitch}
           </div>
         </div>
 
@@ -219,6 +231,7 @@ export function FridgeView({
             mode === '3d' && 'sm:mx-auto sm:w-[min(100%,calc(60dvh*0.75))] lg:w-[min(100%,calc((100dvh-11rem)*0.75))]',
           )}
         >
+          <div className="absolute top-2 left-2 z-10 sm:hidden">{modeSwitch}</div>
           <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
             {/* 칸으로 다가간 뒤엔 빈 곳을 찾기 어려우니 돌아가는 버튼을 따로 */}
             {mode === '3d' && zoomed && (
@@ -227,7 +240,8 @@ export function FridgeView({
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface/90 px-3 text-sm font-bold text-ink shadow-card transition active:brightness-95"
               >
                 <ZoomOut size={18} />
-                전체 보기
+                {/* 좁은 폰에서는 왼쪽 3D·평면과 겹치지 않게 아이콘만 */}
+                <span className="max-[389px]:sr-only">전체 보기</span>
               </button>
             )}
             {mode === '3d' ? (
@@ -262,7 +276,7 @@ export function FridgeView({
           </div>
 
           {egg && (
-            <div className="pointer-events-none absolute top-2 left-2 z-10 flex animate-[fade-in_200ms] items-center gap-2 rounded-full bg-surface/95 py-1 pr-3 pl-1 shadow-card">
+            <div className="pointer-events-none absolute top-14 left-2 z-10 flex animate-[fade-in_200ms] items-center gap-2 rounded-full bg-surface/95 py-1 pr-3 pl-1 shadow-card">
               <SunnyEgg size={28} />
               <span className="text-xs font-semibold text-muted">
                 {noDoors ? '간식은 여기 숨겨 뒀어요, 지선 님' : '불 켜 뒀어요, 지선 님'}
@@ -272,9 +286,12 @@ export function FridgeView({
 
           {mode === '3d' ? (
             <div
+              ref={stage}
               className={cx(
                 // 오른쪽 위 버튼(각도·문 열기)이 문의 '지남' 표시나 가랜드를 가리지 않게 윗줄을 비워 둔다
                 noDoors ? 'h-[72dvh]' : 'h-[calc(60dvh+3rem)] bg-bg pt-12',
+                // 폰: 스크롤하지 않아도 그림 전체가 하단 메뉴와 '식품 넣기' 버튼 위에 들어오는 높이
+                'max-sm:h-[calc(100svh-var(--stage-top,16rem)-9rem-env(safe-area-inset-bottom))] max-sm:bg-bg max-sm:pt-12',
                 'min-h-80 w-full touch-none lg:h-[calc(100dvh-11rem)] lg:max-h-[56rem]',
               )}
             >
